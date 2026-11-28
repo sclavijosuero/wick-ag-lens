@@ -1,0 +1,516 @@
+[
+  {
+    "name": "benchmark-30-audits",
+    "filters": {
+      "requestedAudits": [
+        "v-missing-alt",
+        "v-empty-buttons",
+        "v-empty-links",
+        "v-generic-link",
+        "v-unlabeled-inputs",
+        "v-placeholder-label",
+        "v-aria-invalid",
+        "v-broken-aria-ref",
+        "v-duplicate-id",
+        "v-heading-errors",
+        "v-unfocusable",
+        "v-tabindex",
+        "v-aria-hidden-focus",
+        "v-text-contrast",
+        "v-svg-accessible",
+        "i-focus-order",
+        "i-landmarks",
+        "i-valid-headings",
+        "i-image-alts",
+        "i-aria-roles",
+        "i-accessible-name",
+        "i-aria-expanded",
+        "i-aria-controls",
+        "i-aria-live",
+        "i-required-fields",
+        "i-field-desc",
+        "i-fieldsets",
+        "i-touch-targets",
+        "i-tabindex-all",
+        "i-aria-pressed"
+      ]
+    },
+    "schema": {
+      "tools": 3,
+      "bytes": 5163,
+      "tokens": {
+        "low": 1291,
+        "high": 1721
+      }
+    },
+    "fileBytes": 431299,
+    "calls": [
+      {
+        "label": "baseline",
+        "tool": "audit_baseline",
+        "bytes": 103318,
+        "tokens": {
+          "low": 25830,
+          "high": 34439
+        },
+        "ms": 2828
+      },
+      {
+        "label": "step 1: click::#menu-toggle",
+        "tool": "interact_and_diff",
+        "bytes": 16643,
+        "tokens": {
+          "low": 4161,
+          "high": 5548
+        },
+        "ms": 2556
+      },
+      {
+        "label": "step 2: hover::#nav-shop",
+        "tool": "interact_and_diff",
+        "bytes": 18432,
+        "tokens": {
+          "low": 4608,
+          "high": 6144
+        },
+        "ms": 2544
+      },
+      {
+        "label": "step 3: click::#menu-toggle",
+        "tool": "interact_and_diff",
+        "bytes": 21686,
+        "tokens": {
+          "low": 5422,
+          "high": 7229
+        },
+        "ms": 2551
+      },
+      {
+        "label": "step 4: fill::#search::tent",
+        "tool": "interact_and_diff",
+        "bytes": 11708,
+        "tokens": {
+          "low": 2927,
+          "high": 3903
+        },
+        "ms": 2534
+      },
+      {
+        "label": "step 5: press::#search::Enter",
+        "tool": "interact_and_diff",
+        "bytes": 40103,
+        "tokens": {
+          "low": 10026,
+          "high": 13368
+        },
+        "ms": 2533
+      },
+      {
+        "label": "step 6: select::#sort::price-asc",
+        "tool": "interact_and_diff",
+        "bytes": 9300,
+        "tokens": {
+          "low": 2325,
+          "high": 3100
+        },
+        "ms": 2531
+      },
+      {
+        "label": "step 7: click::#filter-brand",
+        "tool": "interact_and_diff",
+        "bytes": 12674,
+        "tokens": {
+          "low": 3169,
+          "high": 4225
+        },
+        "ms": 2543
+      },
+      {
+        "label": "step 8: click::#qv-1",
+        "tool": "interact_and_diff",
+        "bytes": 23413,
+        "tokens": {
+          "low": 5853,
+          "high": 7804
+        },
+        "ms": 2540
+      },
+      {
+        "label": "step 9: fill::#qv-qty::0",
+        "tool": "interact_and_diff",
+        "bytes": 9387,
+        "tokens": {
+          "low": 2347,
+          "high": 3129
+        },
+        "ms": 2531
+      },
+      {
+        "label": "step 10: click::#qv-add",
+        "tool": "interact_and_diff",
+        "bytes": 23669,
+        "tokens": {
+          "low": 5917,
+          "high": 7890
+        },
+        "ms": 2536
+      },
+      {
+        "label": "step 11: wait::.toast",
+        "tool": "interact_and_diff",
+        "bytes": 11967,
+        "tokens": {
+          "low": 2992,
+          "high": 3989
+        },
+        "ms": 2579
+      },
+      {
+        "label": "step 12: click::#cart-btn",
+        "tool": "interact_and_diff",
+        "bytes": 30451,
+        "tokens": {
+          "low": 7613,
+          "high": 10150
+        },
+        "ms": 2553
+      },
+      {
+        "label": "step 13: click::#checkout-btn",
+        "tool": "interact_and_diff",
+        "bytes": 19696,
+        "tokens": {
+          "low": 4924,
+          "high": 6565
+        },
+        "ms": 2557
+      },
+      {
+        "label": "step 14: fill::#co-email::not-an-email",
+        "tool": "interact_and_diff",
+        "bytes": 11634,
+        "tokens": {
+          "low": 2909,
+          "high": 3878
+        },
+        "ms": 2550
+      },
+      {
+        "label": "step 15: press::active::Escape",
+        "tool": "interact_and_diff",
+        "bytes": 30421,
+        "tokens": {
+          "low": 7605,
+          "high": 10140
+        },
+        "ms": 2554
+      },
+      {
+        "label": "get_audit_trail with outputFile",
+        "tool": "get_audit_trail",
+        "bytes": 317,
+        "tokens": {
+          "low": 79,
+          "high": 106
+        },
+        "ms": 7
+      },
+      {
+        "label": "get_audit_trail (full)",
+        "tool": "get_audit_trail",
+        "bytes": 431299,
+        "tokens": {
+          "low": 107825,
+          "high": 143766
+        },
+        "ms": 5
+      }
+    ],
+    "confirmationText": "{\n  \"output_file\": {\n    \"saved\": true,\n    \"path\": \"C:\\\\Users\\\\SCLAVI~1\\\\AppData\\\\Local\\\\Temp\\\\wick-measure-benchmark-30-audits.json\",\n    \"bytes\": 431299,\n    \"steps\": 16\n  },\n  \"global_summary\": {\n    \"Critical\": 56,\n    \"Serious\": 2,\n    \"Moderate\": 4,\n    \"Minor\": 0,\n    \"Manual\": 0,\n    \"Informative\": 90\n  }\n}",
+    "fullBytes": 431299,
+    "summary": {
+      "baselineBytes": 103318,
+      "stepsBytes": 291184,
+      "stepAvgBytes": 19412,
+      "stepMaxBytes": 40103,
+      "allPerCallRepliesBytes": 394502,
+      "confirmationBytes": 317,
+      "fullTrailBytes": 431299,
+      "tokens": {
+        "baseline": {
+          "low": 25830,
+          "high": 34439
+        },
+        "steps": {
+          "low": 72796,
+          "high": 97061
+        },
+        "stepAvg": {
+          "low": 4853,
+          "high": 6471
+        },
+        "stepMax": {
+          "low": 10026,
+          "high": 13368
+        },
+        "allPerCallReplies": {
+          "low": 98626,
+          "high": 131501
+        },
+        "confirmation": {
+          "low": 79,
+          "high": 106
+        },
+        "fullTrail": {
+          "low": 107825,
+          "high": 143766
+        }
+      }
+    }
+  },
+  {
+    "name": "skill-defaults",
+    "filters": {
+      "wcagVersions": [
+        "2.0",
+        "2.1"
+      ],
+      "wcagLevels": [
+        "A",
+        "AA"
+      ]
+    },
+    "schema": {
+      "tools": 3,
+      "bytes": 5163,
+      "tokens": {
+        "low": 1291,
+        "high": 1721
+      }
+    },
+    "fileBytes": 408571,
+    "calls": [
+      {
+        "label": "baseline",
+        "tool": "audit_baseline",
+        "bytes": 99312,
+        "tokens": {
+          "low": 24828,
+          "high": 33104
+        },
+        "ms": 2767
+      },
+      {
+        "label": "step 1: click::#menu-toggle",
+        "tool": "interact_and_diff",
+        "bytes": 16133,
+        "tokens": {
+          "low": 4033,
+          "high": 5378
+        },
+        "ms": 2542
+      },
+      {
+        "label": "step 2: hover::#nav-shop",
+        "tool": "interact_and_diff",
+        "bytes": 17179,
+        "tokens": {
+          "low": 4295,
+          "high": 5726
+        },
+        "ms": 2555
+      },
+      {
+        "label": "step 3: click::#menu-toggle",
+        "tool": "interact_and_diff",
+        "bytes": 19954,
+        "tokens": {
+          "low": 4989,
+          "high": 6651
+        },
+        "ms": 2544
+      },
+      {
+        "label": "step 4: fill::#search::tent",
+        "tool": "interact_and_diff",
+        "bytes": 12640,
+        "tokens": {
+          "low": 3160,
+          "high": 4213
+        },
+        "ms": 2537
+      },
+      {
+        "label": "step 5: press::#search::Enter",
+        "tool": "interact_and_diff",
+        "bytes": 38328,
+        "tokens": {
+          "low": 9582,
+          "high": 12776
+        },
+        "ms": 2526
+      },
+      {
+        "label": "step 6: select::#sort::price-asc",
+        "tool": "interact_and_diff",
+        "bytes": 8840,
+        "tokens": {
+          "low": 2210,
+          "high": 2947
+        },
+        "ms": 2547
+      },
+      {
+        "label": "step 7: click::#filter-brand",
+        "tool": "interact_and_diff",
+        "bytes": 11733,
+        "tokens": {
+          "low": 2933,
+          "high": 3911
+        },
+        "ms": 2542
+      },
+      {
+        "label": "step 8: click::#qv-1",
+        "tool": "interact_and_diff",
+        "bytes": 22083,
+        "tokens": {
+          "low": 5521,
+          "high": 7361
+        },
+        "ms": 2537
+      },
+      {
+        "label": "step 9: fill::#qv-qty::0",
+        "tool": "interact_and_diff",
+        "bytes": 9386,
+        "tokens": {
+          "low": 2347,
+          "high": 3129
+        },
+        "ms": 2537
+      },
+      {
+        "label": "step 10: click::#qv-add",
+        "tool": "interact_and_diff",
+        "bytes": 22313,
+        "tokens": {
+          "low": 5578,
+          "high": 7438
+        },
+        "ms": 2551
+      },
+      {
+        "label": "step 11: wait::.toast",
+        "tool": "interact_and_diff",
+        "bytes": 11239,
+        "tokens": {
+          "low": 2810,
+          "high": 3746
+        },
+        "ms": 2552
+      },
+      {
+        "label": "step 12: click::#cart-btn",
+        "tool": "interact_and_diff",
+        "bytes": 28177,
+        "tokens": {
+          "low": 7044,
+          "high": 9392
+        },
+        "ms": 2567
+      },
+      {
+        "label": "step 13: click::#checkout-btn",
+        "tool": "interact_and_diff",
+        "bytes": 17541,
+        "tokens": {
+          "low": 4385,
+          "high": 5847
+        },
+        "ms": 2544
+      },
+      {
+        "label": "step 14: fill::#co-email::not-an-email",
+        "tool": "interact_and_diff",
+        "bytes": 11633,
+        "tokens": {
+          "low": 2908,
+          "high": 3878
+        },
+        "ms": 2595
+      },
+      {
+        "label": "step 15: press::active::Escape",
+        "tool": "interact_and_diff",
+        "bytes": 26938,
+        "tokens": {
+          "low": 6735,
+          "high": 8979
+        },
+        "ms": 2569
+      },
+      {
+        "label": "get_audit_trail with outputFile",
+        "tool": "get_audit_trail",
+        "bytes": 312,
+        "tokens": {
+          "low": 78,
+          "high": 104
+        },
+        "ms": 8
+      },
+      {
+        "label": "get_audit_trail (full)",
+        "tool": "get_audit_trail",
+        "bytes": 408571,
+        "tokens": {
+          "low": 102143,
+          "high": 136190
+        },
+        "ms": 8
+      }
+    ],
+    "confirmationText": "{\n  \"output_file\": {\n    \"saved\": true,\n    \"path\": \"C:\\\\Users\\\\SCLAVI~1\\\\AppData\\\\Local\\\\Temp\\\\wick-measure-skill-defaults.json\",\n    \"bytes\": 408571,\n    \"steps\": 16\n  },\n  \"global_summary\": {\n    \"Critical\": 54,\n    \"Serious\": 2,\n    \"Moderate\": 4,\n    \"Minor\": 0,\n    \"Manual\": 0,\n    \"Informative\": 66\n  }\n}",
+    "fullBytes": 408571,
+    "summary": {
+      "baselineBytes": 99312,
+      "stepsBytes": 274117,
+      "stepAvgBytes": 18274,
+      "stepMaxBytes": 38328,
+      "allPerCallRepliesBytes": 373429,
+      "confirmationBytes": 312,
+      "fullTrailBytes": 408571,
+      "tokens": {
+        "baseline": {
+          "low": 24828,
+          "high": 33104
+        },
+        "steps": {
+          "low": 68529,
+          "high": 91372
+        },
+        "stepAvg": {
+          "low": 4569,
+          "high": 6091
+        },
+        "stepMax": {
+          "low": 9582,
+          "high": 12776
+        },
+        "allPerCallReplies": {
+          "low": 93357,
+          "high": 124476
+        },
+        "confirmation": {
+          "low": 78,
+          "high": 104
+        },
+        "fullTrail": {
+          "low": 102143,
+          "high": 136190
+        }
+      }
+    }
+  }
+]

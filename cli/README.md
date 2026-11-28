@@ -797,19 +797,58 @@ The full trail has the structure described in [CLI & MCP JSON Output Format](#cl
 
 `get_audit_trail` takes an optional `outputFile`: the server writes the full trail (the same JSON it would return) to that path, creates missing folders, replaces an existing file, and replies with a short confirmation. The file is what the [report viewer](#visual-html-report-viewer) opens, and what any later analysis reads. The model does not have to write it out, so **saving costs almost nothing**. What costs tokens is anything that puts the full report in the model's context, or has the model type it.
 
-Sizes below are **estimates** for the benchmark shop's 16-entry journey (a 421 KB report, which is roughly 100K to 140K tokens of JSON). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
+The sizes below were **measured** on the benchmark shop's 15-step journey (login, then 16 entries) by calling the real server, with no model involved ([`tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md`](../tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)). The **token figures are estimates** (bytes divided by 3 to 4, a rule of thumb for JSON; the real count depends on the model). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
+
+The key point: **the replies of the individual calls already carry the findings.** The baseline and the 15 step replies add up to about 95K-130K tokens of context, and the full trail (about 430 KB, 108K-144K tokens) repeats the same data. Calling `get_audit_trail` without `outputFile` therefore roughly **doubles** what the report costs in context.
 
 | Route and call | Where the report goes | Tokens used (input / output) | Extra tokens to also keep a file |
 | :-- | :-- | :-- | :-- |
 | **CLI** (`... > ./wick-report.json`; Tier 2 + CLI Fallback, or CLI alone) | A file, written by the shell | Output: the command, about 100-200 tokens, with or without the redirect. Input: only what a short script prints from the file, about 1-3K | **None.** The redirect is part of the command already |
-| **MCP** `audit_baseline` | Into the conversation (one entry) | Input: the baseline reply, tens of KB (up to roughly 6-8K tokens on the shop) that stays in context for every later call | Not applicable: this reply is always returned. The file is written later, by `get_audit_trail` |
-| **MCP** `interact_and_diff` | Into the conversation (one step) | Input: one step's delta, usually a few K tokens, and it stays in context | Not applicable: always returned. It is the per-step feedback the agent needs |
-| **MCP** `get_audit_trail` **without** `outputFile` | Into the conversation (the whole trail) | Input: the full trail, about **100-140K tokens** on the shop, and it stays in context for every later call (cached input is cheaper, not free) | Not applicable |
-| **MCP** `get_audit_trail` **with** `outputFile` | A file, written by the server | Output: about 25 tokens for the parameter. Input: the confirmation, about 150 tokens | **None.** This is the cheap way to keep the report on the MCP routes (Tier 1, Tier 2 with MCP, Tier 3) |
-| **Tier 3** (no terminal) after `outputFile` | The file exists, but the agent has no shell to read it with | Writing: as the row above. Reading: if the agent needs the remediation text, `audit_dictionary` is in the full trail only, so it must call `get_audit_trail` **without** `outputFile` (about 100-140K input tokens) or use a file-reading tool (the same size) | **The save is free; the read is not.** Use `outputFile` when the goal is the file for the viewer or analysis, not the agent's own written summary |
-| **The model writing the file itself** from what it read (do not do this) | A file, typed by the model | Output: about the size of the report, 100-140K tokens (roughly $1-3 per run at current prices), after it has been read into context first. It can also introduce typos | **Very high.** Use `outputFile` or the CLI redirect instead |
+| **MCP** `audit_baseline` | Into the conversation (one entry, with the dictionary) | Input: about 100 KB, **25K-34K tokens**, that stays in context for every later call | Not applicable: this reply is always returned. The file is written later, by `get_audit_trail` |
+| **MCP** `interact_and_diff` (15 calls) | Into the conversation (one step each) | Input: 9-40 KB per step, **about 5K-6K tokens on average** (largest step 10K-13K), 73K-97K for the 15 | Not applicable: always returned. It is the per-step feedback the agent needs |
+| **MCP** `get_audit_trail` **without** `outputFile` | Into the conversation (the whole trail, again) | Input: about 430 KB, **108K-144K tokens**, on top of the replies above, and it stays in context for every later call (cached input is cheaper, not free) | Not applicable |
+| **MCP** `get_audit_trail` **with** `outputFile` | A file, written by the server | Output: about 25 tokens for the parameter. Input: the confirmation, about 320 bytes, **80-105 tokens** | **None.** This is the cheap way to keep the report on the MCP routes (Tier 1, Tier 2 with MCP, Tier 3) |
+| **MCP tool schemas** (3 tools) | Part of every request | Input: about 5 KB, **1.3K-1.7K tokens on every turn**, with or without a saved file | None |
+| **Tier 3** (no terminal) after `outputFile` | The file exists, but the agent has no shell to read it with | Writing: as the row above. Reading: if the agent needs remediation text for audits first seen after the baseline, it must call `get_audit_trail` **without** `outputFile` (108K-144K input tokens) or use a file-reading tool (the same size) | **The save is free; the read is not.** Use `outputFile` when the goal is the file for the viewer or analysis, not the agent's own written summary |
+| **The model writing the file itself** from what it read (do not do this) | A file, typed by the model | Output: about the size of the report, 108K-144K tokens (roughly $1-3 per run at current prices), after it has been read into context first. It can also introduce typos | **Very high.** Use `outputFile` or the CLI redirect instead |
 
 In short: **the CLI redirect and `outputFile` are free ways to keep the report. Putting the full report in the model's context, or having the model write it, is what costs tokens.**
+
+#### Cost by route and model (estimates)
+
+The same job on each route and model. Only the first row is measured (the average of three real runs per model, from the [skill evaluation](../tests/benchmark/reports/skill-eval-2026-11-27.md)). The others are **estimates** built on that baseline and the measured MCP reply sizes, so use them for the order of magnitude, not as prices.
+
+- **New input:** text the model reads for the first time (fresh input plus cache writes, about 1.25 times the input price).
+- **Cache reads:** context re-read on later turns, at about 5% of the input price.
+- **Output:** tokens the model writes.
+
+| Route | Browsing tool | Model | New input | Cache reads | Output | Est. cost | Basis |
+| :-- | :-- | :-- | --: | --: | --: | --: | :-- |
+| **Tier 2 + CLI** | `agent-browser` | Haiku | 99K | 1.84M | 25K | $0.04 | measured |
+| | | Sonnet | 76K | 0.80M | 9K | $0.36 | measured |
+| | | Opus | 86K | 1.05M | 12K | $0.88 | measured |
+| **CLI only, selectors known** | none | Haiku | 59K | 1.1M | 15K | $0.03 | estimated |
+| | | Sonnet | 46K | 0.48M | 5K | $0.22 | estimated |
+| | | Opus | 52K | 0.63M | 7K | $0.53 | estimated |
+| **Playwright MCP + CLI** (not a skill tier) | Playwright MCP | Haiku | 120K | 2.2M | 30K | $0.05 | estimated |
+| | | Sonnet | 92K | 0.96M | 11K | $0.44 | estimated |
+| | | Opus | 104K | 1.3M | 14K | $1.06 | estimated |
+| **Tier 1** + `outputFile` | none | Haiku | 174K | 2.3M | 15K | $0.05 | estimated |
+| | | Sonnet | 161K | 1.7M | 5K | $0.62 | estimated |
+| | | Opus | 167K | 1.8M | 7K | $1.34 | estimated |
+| **Tier 2 + MCP** + `outputFile` | `agent-browser` | Haiku | 214K | 3.0M | 25K | $0.07 | estimated |
+| | | Sonnet | 191K | 2.0M | 9K | $0.77 | estimated |
+| | | Opus | 201K | 2.25M | 12K | $1.69 | estimated |
+| **Tier 2 + MCP**, full trail, no `outputFile` | `agent-browser` | Haiku | 340K | 3.3M | 25K | $0.09 | estimated |
+| | | Sonnet | 317K | 2.25M | 9K | $1.11 | estimated |
+| | | Opus | 327K | 2.5M | 12K | $2.37 | estimated |
+| **Tier 3** + `outputFile` | Playwright MCP | Haiku | 235K | 3.4M | 30K | $0.08 | estimated |
+| | | Sonnet | 207K | 2.2M | 11K | $0.84 | estimated |
+| | | Opus | 219K | 2.5M | 14K | $1.88 | estimated |
+
+**How the estimates were built.** The MCP extra is the measured reply sizes turned into tokens (bytes divided by 3 to 4): about +115K new input and +1.2M cache reads, with no extra output. A full trail adds +126K new input and +0.25M cache reads. "No scouting" rows assume scouting is about 40% of a CLI run (a guess: scouting was never measured on its own). Playwright MCP browsing adds about 53% to that scouting share, from the [guided benchmark](../tests/benchmark/reports/guided-2026-11-25.md). Prices are list prices, and the figures assume prompt caching works (without it, re-reading the same context would cost about 20 times more).
+
+**Audit conditions behind the numbers.** The benchmark shop, deliberately full of accessibility problems, behind a login: about 75 active issues plus 93 informative items at the end. WCAG 2.0 and 2.1, levels A and AA, all 55 audits available (33 reported something), no screenshots. The measured baseline ran an 11-audit-point purchase journey; the MCP reply sizes were measured on the benchmark's 15-step journey ([report](../tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)), so the MCP rows are probably about 25% high for the shorter journey. A normal page produces much smaller replies than this one.
 
 #### Example: driving the protocol from a Playwright test
 
