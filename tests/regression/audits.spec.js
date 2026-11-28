@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { runCli, audit, idsOf, selectorsFor, focusMap, attachScreenshots, isJpeg } = require('../helpers/cli');
 const { connectMcp, callTool } = require('../helpers/mcp');
@@ -161,6 +163,17 @@ test('MCP: the tools, the session protocol, and the screenshot option', { tag: '
     expect(selectorsFor(trail.json.audit_trail[0], 'v-empty-buttons')).toEqual([]);
     expect(selectorsFor(trail.json.audit_trail[1], 'v-empty-buttons')).toEqual(['#wishlist']);
     expect(trail.json.audit_dictionary).toHaveProperty('v-empty-buttons');
+
+    // outputFile: the full trail goes to the file, and the reply is only a short confirmation (so the report costs no tokens)
+    const file = path.join(test.info().outputDir, 'saved', 'trail.json');
+    const saved = await callTool(client, 'get_audit_trail', { outputFile: file });
+    expect(saved.isError).toBe(false);
+    expect(saved.json.output_file).toMatchObject({ saved: true, path: path.resolve(file), steps: 2 });
+    expect(saved.json.global_summary).toEqual(trail.json.global_summary);
+    expect(saved.json).not.toHaveProperty('audit_trail');
+    expect(saved.text.length).toBeLessThan(500);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(trail.json);
+    expect(saved.json.output_file.bytes).toBe(fs.statSync(file).size);
 
     const shot = await callTool(client, 'audit_baseline', { url: `${baseURL}/good.html`, requestedAudits: ['v-doc-title'], includeScreenshot: true });
     expect(shot.json.audit_trail[0].screenshot_base64).toMatch(/^\/9j\//);        // raw JPEG, base64

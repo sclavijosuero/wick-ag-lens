@@ -9,3 +9,6 @@
 /test-results/
 /playwright-report/
 /dist/
+
+# Raw outputs of guided benchmark runs (kept locally, about 420 KB each)
+/tests/benchmark/guided-runs/*/wick-output.json

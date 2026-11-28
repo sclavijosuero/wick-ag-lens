@@ -56,5 +56,18 @@ function score(answerFile, outputFile) {
   return result;
 }
 
-if (require.main === module) console.log(JSON.stringify(score(process.argv[2], process.argv[3]), null, 2));
+if (require.main === module) {
+  // Optional third argument: a run name (for example A1). The agent's answer and its real output file are then copied to
+  // tests/benchmark/guided-runs/<run name>/ so the raw results survive the agent's scratch folder. No tokens: it is a file copy.
+  const [answer, output, keep] = process.argv.slice(2);
+  const result = score(answer, output);
+  if (keep) {
+    const dir = require('path').join(__dirname, 'guided-runs', keep);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(answer, require('path').join(dir, 'agent-answer.md'));
+    if (output && fs.existsSync(output)) fs.copyFileSync(output, require('path').join(dir, 'wick-output.json'));
+    fs.writeFileSync(require('path').join(dir, 'score.json'), JSON.stringify(result, null, 2));
+  }
+  console.log(JSON.stringify(result, null, 2));
+}
 module.exports = { score };

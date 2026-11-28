@@ -2,6 +2,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import fs from "fs";
+import path from "path";
 import { WICKScanner } from "./scanner.js";
 
 const server = new McpServer({
@@ -180,16 +182,31 @@ server.tool(
 
 server.tool(
   "get_audit_trail",
-  "Returns the full chronological Action-State timeline log with global metadata, focus order state maps, and health scores.",
-  {},
-  async () => {
+  "Returns the full chronological Action-State timeline log with global metadata, focus order state maps, and health scores. With outputFile, the full log is written to that file and the reply is only a short confirmation with the health scores: use it to keep the report without loading it into the conversation.",
+  {
+    outputFile: z.string().optional().describe("Optional path to WRITE the full audit trail JSON to (parent folders are created, an existing file is replaced). The reply is then a short confirmation { output_file: { saved, path, bytes, steps }, global_summary } instead of the whole log, so the report costs no tokens. Read details later from the file.")
+  },
+  async (args) => {
     try {
       if (!activeScanner) {
         throw new Error("No active scan session found.");
       }
 
+      const trail = activeScanner.getAuditTrail();
+      if (args && args.outputFile) {
+        const resolved = path.resolve(args.outputFile);
+        const text = JSON.stringify(trail, null, 2);
+        fs.mkdirSync(path.dirname(resolved), { recursive: true });
+        fs.writeFileSync(resolved, text);
+        const confirmation = {
+          output_file: { saved: true, path: resolved, bytes: Buffer.byteLength(text), steps: (trail.audit_trail || []).length },
+          global_summary: trail.global_summary,
+        };
+        return { content: [{ type: "text", text: JSON.stringify(confirmation, null, 2) }] };
+      }
+
       return {
-        content: [{ type: "text", text: JSON.stringify(activeScanner.getAuditTrail(), null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(trail, null, 2) }],
       };
     } catch (error) {
       return {

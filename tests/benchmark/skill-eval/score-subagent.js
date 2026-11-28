@@ -1,5 +1,5 @@
 // Scores one subagent run from its transcript and its saved report. No LLM.
-//   node tests/benchmark/skill-eval/score-subagent.js <agentId> <runId> <model: sonnet|haiku|opus>
+//   node tests/benchmark/skill-eval/score-subagent.js <agentId> <runId> <model: sonnet|haiku|opus> [saved-report-path]
 // Writes tests/benchmark/skill-eval-runs/<DATE>/<runId>/score.json and prints one line.
 // Cost = transcript tokens x list prices (cache write assumed 1.25 x input): an estimate, not a bill.
 const fs = require('fs');
@@ -12,9 +12,11 @@ const PRICE = { // USD per million tokens: input, output, cache read
   opus: [4, 20, 0.2], sonnet: [2, 10, 0.1], haiku: [0.1, 0.5, 0.01],
 };
 
-const [agentId, runId, model] = process.argv.slice(2);
+const [agentId, runId, model, reportPath] = process.argv.slice(2);
 const dir = path.resolve(__dirname, '..', 'skill-eval-runs', DATE, runId);
 fs.mkdirSync(dir, { recursive: true });
+// Optional 4th argument: the report file the agent saved (for example ./wick-report.json). It is copied to the run folder before scoring.
+if (reportPath && fs.existsSync(reportPath)) fs.copyFileSync(reportPath, path.join(dir, 'audit-report.json'));
 
 const file = `${PROJECTS}/${SESSION}/subagents/agent-${agentId}.jsonl`;
 const msgs = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);

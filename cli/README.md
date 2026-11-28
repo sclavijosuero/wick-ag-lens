@@ -770,7 +770,7 @@ The MCP (Model Context Protocol) Server exposes WICK-AG-Lens tools directly to A
   * **Scope & Filtering:** `requestedAudits`, `wcagVersions`, and `wcagLevels`.
   * **Viewport & Timing:** `viewportWidth`, `viewportHeight`, `waitMs`, `waitForSelector`, `includeScreenshot` (Base64 JPEG visual context) and `screenshotQuality` (`1`-`100`, defaults to `70`).
 * `interact_and_diff`: Executes a post-baseline interaction (`action`: `"click" | "fill" | "select" | "press" | "hover" | "wait"`, `target`, `value`), waits for the SPA router to settle via the internal double-debounce event, and returns a delta log of `new_findings` and `resolved_findings`. Also supports `requestedAudits`, `wcagVersions`, `wcagLevels`, `includeScreenshot` and `screenshotQuality`.
-* `get_audit_trail`: Returns the full chronological Action-State timeline log with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary`.
+* `get_audit_trail`: Returns the full chronological Action-State timeline log with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary`. With `outputFile` (a path), the full trail is **written to that file** and the reply is only a short confirmation (see [Saving the report to a file, and what it costs in tokens](#saving-the-report-to-a-file-and-what-it-costs-in-tokens)).
 
 ### Session Protocol & Reading the Results
 
@@ -789,8 +789,27 @@ Every tool replies with a single MCP `content` item of `type: "text"` whose `tex
 | `audit_baseline` | The **full trail**: `global_summary`, `audit_trail` (one step), `audit_dictionary`, plus `auth_state` (`{ saved, path, cookies, origins }`, only when `saveAuthState` was passed) | The starting state of the page |
 | `interact_and_diff` | **One step object** only: `step`, `interaction`, `url`, `execution_time_ms`, `health_scores`, `new_findings`, `resolved_findings` (+ `page_state_maps`, `screenshot_base64` when requested) | What this interaction broke or fixed. It does **not** repeat earlier steps |
 | `get_audit_trail` | The **full trail** again, with every step so far | The complete session, e.g. to write a report |
+| `get_audit_trail` with `outputFile` | A **short confirmation**: `output_file` (`{ saved, path, bytes, steps }`) and `global_summary`. The full trail goes to the file instead | Keeping the whole report without loading it into the conversation |
 
 The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To keep an agent's context small, leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`.
+
+#### Saving the report to a file, and what it costs in tokens
+
+`get_audit_trail` takes an optional `outputFile`: the server writes the full trail (the same JSON it would return) to that path, creates missing folders, replaces an existing file, and replies with a short confirmation. The file is what the [report viewer](#visual-html-report-viewer) opens, and what any later analysis reads. The model does not have to write it out, so **saving costs almost nothing**. What costs tokens is anything that puts the full report in the model's context, or has the model type it.
+
+Sizes below are **estimates** for the benchmark shop's 16-entry journey (a 421 KB report, which is roughly 100K to 140K tokens of JSON). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
+
+| Route and call | Where the report goes | Tokens used (input / output) | Extra tokens to also keep a file |
+| :-- | :-- | :-- | :-- |
+| **CLI** (`... > ./wick-report.json`; Tier 2 + CLI Fallback, or CLI alone) | A file, written by the shell | Output: the command, about 100-200 tokens, with or without the redirect. Input: only what a short script prints from the file, about 1-3K | **None.** The redirect is part of the command already |
+| **MCP** `audit_baseline` | Into the conversation (one entry) | Input: the baseline reply, tens of KB (up to roughly 6-8K tokens on the shop) that stays in context for every later call | Not applicable: this reply is always returned. The file is written later, by `get_audit_trail` |
+| **MCP** `interact_and_diff` | Into the conversation (one step) | Input: one step's delta, usually a few K tokens, and it stays in context | Not applicable: always returned. It is the per-step feedback the agent needs |
+| **MCP** `get_audit_trail` **without** `outputFile` | Into the conversation (the whole trail) | Input: the full trail, about **100-140K tokens** on the shop, and it stays in context for every later call (cached input is cheaper, not free) | Not applicable |
+| **MCP** `get_audit_trail` **with** `outputFile` | A file, written by the server | Output: about 25 tokens for the parameter. Input: the confirmation, about 150 tokens | **None.** This is the cheap way to keep the report on the MCP routes (Tier 1, Tier 2 with MCP, Tier 3) |
+| **Tier 3** (no terminal) after `outputFile` | The file exists, but the agent has no shell to read it with | Writing: as the row above. Reading: if the agent needs the remediation text, `audit_dictionary` is in the full trail only, so it must call `get_audit_trail` **without** `outputFile` (about 100-140K input tokens) or use a file-reading tool (the same size) | **The save is free; the read is not.** Use `outputFile` when the goal is the file for the viewer or analysis, not the agent's own written summary |
+| **The model writing the file itself** from what it read (do not do this) | A file, typed by the model | Output: about the size of the report, 100-140K tokens (roughly $1-3 per run at current prices), after it has been read into context first. It can also introduce typos | **Very high.** Use `outputFile` or the CLI redirect instead |
+
+In short: **the CLI redirect and `outputFile` are free ways to keep the report. Putting the full report in the model's context, or having the model write it, is what costs tokens.**
 
 #### Example: driving the protocol from a Playwright test
 
@@ -1390,7 +1409,7 @@ The package ships a self-contained, offline viewer that turns the JSON output in
    ```bash
    npx wick-ag-lens audit "https://example.com" --step "click::#menu" > report.json
    ```
-   For MCP, save the JSON returned by `get_audit_trail` to a `.json` file.
+   For MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation.
 2. Open `wick-ag-lens-viewer.html` in any browser (double-click it, or use a `file:///` URL).
 3. Drag `report.json` onto the page, or click **Open JSON file**.
 

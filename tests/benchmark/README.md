@@ -63,7 +63,7 @@ An LLM agent gets the journey **in plain words** (never the selectors) and has t
 1. Start the fixture server: `FIXTURE_PORT=4470 node tests/fixtures/server.js` (shop on `http://127.0.0.1:4470`).
 2. Build each prompt from `prompts/guided-common.md` by replacing `{BASE_URL}`, `{SCRATCH_DIR}` and `{TOOLS}` (the content of `tools-agent-browser.md` or `tools-playwright-mcp.md`, where `{SESSION}` is a unique session name). Nothing else is added to the prompt. The prompt forbids reading the page source, the answer key or the journey file.
 3. Tool paths: **A** only the `agent-browser` CLI for browsing, handing the login to wick-ag-lens with `state save` and `-a`; **B** only the Playwright MCP tools for browsing, letting wick-ag-lens log in with `-u` / `-p`. Both then run the same wick-ag-lens command with the 15 steps and the 30 audits, and answer with a table: step, action, new and resolved audit ids with counts.
-4. Record per run: total tokens, tool uses and wall-clock time (from the agent's completion notification); and score it: `node tests/benchmark/score.js <answer.md> <wick-output.json>`.
+4. Record per run: total tokens, tool uses and wall-clock time (from the agent's completion notification); and score it: `node tests/benchmark/score.js <answer.md> <wick-output.json> <run name>`. With the run name (for example `A1`), the answer, the real output file and the score are also copied to `tests/benchmark/guided-runs/<run name>/`, so the raw results are kept after the agent's scratch folder is cleaned. About 420 KB per run.
 5. After each run, check its transcript for screenshots, reads of repository files it was not allowed to read, and use of another run's folder.
 6. Write the results in a report in `reports/` (see the existing one for the structure).
 
@@ -84,7 +84,7 @@ A second, separate measurement: the same purchase journey on this shop, run thro
 | Piece | File |
 | :-- | :-- |
 | The runs (arms), prompts and expected routes, defined once | `skill-eval/arms.js` |
-| Scores one finished in-session subagent run from its transcript and saved report (route, tokens, estimated cost, steps, format checklist, fidelity). No LLM: `node tests/benchmark/skill-eval/score-subagent.js <agentId> <runId> <sonnet\|haiku\|opus>` | `skill-eval/score-subagent.js` |
+| Scores one finished in-session subagent run from its transcript and saved report (route, tokens, estimated cost, steps, format checklist, fidelity). No LLM: `node tests/benchmark/skill-eval/score-subagent.js <agentId> <runId> <sonnet\|haiku\|opus> [saved-report-path]` (the optional path copies the agent's saved report into the run folder) | `skill-eval/score-subagent.js` |
 | Headless runner (`claude -p` in a clean scratch project, exact tool sets per arm, cost cap and ledger) and its project builder. **Not used yet**: Claude Code refused `--strict-mcp-config` under an enterprise MCP policy, so the first evaluation ran as in-session subagents | `skill-eval/run.js`, `skill-eval/make-project.js` |
 
 Limits of the first evaluation: only the route reachable in that session (Tier 2 + CLI) was exercised, the agents were told to read the skill file, and costs are estimated from transcripts.
