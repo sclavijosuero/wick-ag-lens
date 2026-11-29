@@ -113,7 +113,7 @@ The `press` action accepts standard **W3C `KeyboardEvent.key`** names (case-sens
 | **Report** | Adds nothing: step 1 simply starts later, on the settled page | Adds its own entry to `audit_trail` (usually with no changes) |
 | **Waits for** | A selector (`--wait-for-selector`), then a fixed time (`--wait-ms`). Either or both | A fixed time (digits only, `wait::1500`) or a selector (anything else, `wait::.toast`) |
 | **Timeout** | 15 seconds for the selector, then the run fails | 15 seconds for the selector, then the run fails |
-| **MCP** | `waitForSelector`, `waitMs` on `audit_baseline` | `interact_and_diff` with action `wait` |
+| **WICK MCP** | `waitForSelector`, `waitMs` on `audit_baseline` | `interact_and_diff` with action `wait` |
 | **Use it when** | The page builds itself after load, and the baseline would otherwise audit a half-built page | Something appears after an action (a toast after a search, the password field on the second screen of a login) |
 
 * **Wait for something, not for time.** A selector wait ends as soon as the page is ready; a fixed pause is slow when the page is early and flaky when it is late.
@@ -289,14 +289,14 @@ export default async function (page) {
 
 ## Authentication Strategies (5 Methods)
 
-WICK-AG-Lens supports **five distinct methods** to authenticate and bypass login screens across both the CLI (`-u`/`-p`, `--auth-step`, `--auth-script`, `-i`/`-a`) and the MCP Server (`user`/`pass`, `authSteps`, `authScript`, `authState`).
+WICK-AG-Lens supports **five distinct methods** to authenticate and bypass login screens across both the CLI (`-u`/`-p`, `--auth-step`, `--auth-script`, `-i`/`-a`) and the WICK MCP server (`user`/`pass`, `authSteps`, `authScript`, `authState`).
 
-> **Want to compare the methods?** [`docs/auth-examples.md`](./docs/auth-examples.md) shows the **same audit and interaction implemented once per login method**, side by side, for the CLI and for MCP.
+> **Want to compare the methods?** [`docs/auth-examples.md`](./docs/auth-examples.md) shows the **same audit and interaction implemented once per login method**, side by side, for the CLI and for WICK MCP.
 
 > **Behind Okta, Microsoft Entra ID or another SSO?** Follow the [Step-by-Step SSO Guide](#auditing-an-app-behind-single-sign-on-sso-step-by-step-guide), which also shows how to put the sign-in in an automated Playwright test.
 
 ### 1. Standard 2-Field Login (Shorthand)
-Use `-u` and `-p` alongside `--login-url` (or `loginUrl`, `user`, and `pass` in MCP `audit_baseline`) for straightforward single-page login forms.
+Use `-u` and `-p` alongside `--login-url` (or `loginUrl`, `user`, and `pass` in WICK MCP `audit_baseline`) for straightforward single-page login forms.
 
 * **When to use:** Simple forms consisting of a username or email field, a password field, and a submit button on a single page. Under the hood, this automatically compiles into a 3-step pipeline targeting:
   1. **Username / Email:** `input[type="text"], input[type="email"], input[type="user"]`
@@ -312,7 +312,7 @@ node index.js audit "https://example.com/account" \
 
 ### 2. Complex & Multi-Step Action Pipeline
 **When to use:** Forms that require extra fields (like "Company" or "Tenant ID"), or Single Sign-On (SSO) flows (like Okta or Microsoft) where you must submit an email on screen one and enter a password on screen two.
-You can chain multiple `--auth-step` flags using the `action::selector::value` format (or pass an `authSteps` array in MCP `audit_baseline`).
+You can chain multiple `--auth-step` flags using the `action::selector::value` format (or pass an `authSteps` array in WICK MCP `audit_baseline`).
 *Supported actions: `fill`, `select`, `click`, `press`, `hover`, `wait` (accepts milliseconds or a CSS selector).*
 
 *Example (Multi-Field Form - Username, Password, and Company):*
@@ -384,7 +384,7 @@ export default async function (page) {
 ### 5. External Browser & `agent-browser` State Handoff (`-a` / `authState`)
 **When to use:** AI-driven workflows, encrypted credential vaults, or reusing an active Chrome session you are already logged into without writing login scripts or waiting on a 30-second interactive timer.
 
-Because `agent-browser` and Playwright share the standard `storageState` JSON format (`cookies` and `localStorage`), you can authenticate externally using any of three protocols and pass the exported file straight into WICK-AG-Lens via `-a <path>` (CLI) or `authState` (MCP):
+Because `agent-browser` and Playwright share the standard `storageState` JSON format (`cookies` and `localStorage`), you can authenticate externally using any of three protocols and pass the exported file straight into WICK-AG-Lens via `-a <path>` (CLI) or `authState` (WICK MCP):
 
 * **Protocol A — AI-Driven Interactive Login (`agent-browser state save`):** An AI agent navigates unfamiliar login forms using compact `@e` accessibility snapshots and saves the resulting session state. `$APP_PASSWORD` is an environment variable you set in your terminal first, so the password is not typed into the command (see how to set it in Protocol B below):
   ```bash
@@ -466,7 +466,7 @@ The handoff passes a **file**, not a browser. `agent-browser` and WICK-AG-Lens e
 | | Covered | Not covered |
 | :-- | :-- | :-- |
 | **Carried in the file** | Cookies, and `localStorage` of every origin that was open when `state save` ran | `sessionStorage`, in-memory tokens, the open tabs and the page the user was on |
-| **Session lifetime** | Once loaded, the session lives in WICK-AG-Lens's browser for the **whole** audit: every `--step` (CLI) or `interact_and_diff` call (MCP) reuses it | The file is a snapshot: if the server expires the session, or rotates a token, the file goes stale (sign in again and save a new one) |
+| **Session lifetime** | Once loaded, the session lives in WICK-AG-Lens's browser for the **whole** audit: every `--step` (CLI) or `interact_and_diff` call (WICK MCP) reuses it | The file is a snapshot: if the server expires the session, or rotates a token, the file goes stale (sign in again and save a new one) |
 | **Apps that keep the token only in `sessionStorage`** | | They will look logged out. Log in **inside** WICK-AG-Lens instead (`--auth-step` / `authSteps`, or `--auth-script` / `authScript`): that browser, and its `sessionStorage`, stay open for the whole journey |
 | **Sharing one live browser** | | Attaching WICK-AG-Lens to the browser `agent-browser` is driving (over the Chrome DevTools Protocol) is **not implemented**; it is being evaluated |
 
@@ -501,7 +501,7 @@ Logging in on every run is slow, and some logins cannot be repeated at all (rate
 | | Save the session after logging in | Reuse it later (no login) |
 | :--- | :--- | :--- |
 | **CLI** | login flags **+ `-a <file>`** | `-a <file>` alone |
-| **MCP** | `audit_baseline` login arguments **+ `saveAuthState: "<file>"`** | `audit_baseline` with `authState: "<file>"` |
+| **WICK MCP** | `audit_baseline` login arguments **+ `saveAuthState: "<file>"`** | `audit_baseline` with `authState: "<file>"` |
 
 **CLI**
 ```bash
@@ -519,7 +519,7 @@ node index.js audit "https://app.example.com/dashboard" \
 node index.js audit "https://app.example.com/reports" -a ./auth/app-state.json
 ```
 
-**MCP** (`audit_baseline` arguments)
+**WICK MCP** (`audit_baseline` arguments)
 ```jsonc
 // Session 1: log in and save. The reply gains an "auth_state" key describing what was written.
 {
@@ -541,8 +541,8 @@ node index.js audit "https://app.example.com/reports" -a ./auth/app-state.json
 
 **Good to know**
 * **Refreshing an expired session:** run the login flags with `-a` (or `saveAuthState`) again. The file is overwritten with the fresh session.
-* **Failed logins are not saved.** If the login leaves the browser with no cookies and no localStorage (wrong password, wrong selectors), the file is not written. The CLI prints `NOT writing ...`; MCP replies with `"auth_state": { "saved": false, "reason": "..." }`. A login that fails but still sets cookies (for example an anonymous session cookie) cannot be detected, so verify the audited URL.
-* **`saveAuthState` needs a login.** On MCP, passing it without `authScript`, `loginUrl` + `authSteps`, or `loginUrl` + `user`/`pass` is rejected with an error before anything runs.
+* **Failed logins are not saved.** If the login leaves the browser with no cookies and no localStorage (wrong password, wrong selectors), the file is not written. The CLI prints `NOT writing ...`; WICK MCP replies with `"auth_state": { "saved": false, "reason": "..." }`. A login that fails but still sets cookies (for example an anonymous session cookie) cannot be detected, so verify the audited URL.
+* **`saveAuthState` needs a login.** On WICK MCP, passing it without `authScript`, `loginUrl` + `authSteps`, or `loginUrl` + `user`/`pass` is rejected with an error before anything runs.
 * **Compatible with other tools:** the file is a standard Playwright `storageState`, so it also works with Playwright and `agent-browser`.
 * **Keep it secret:** the file contains live session cookies. Add it to `.gitignore` (for example `*-state.json`), never commit it, and delete it when no longer needed.
 
@@ -552,7 +552,7 @@ With SSO, the app does not show a login form itself. It sends the browser to an 
 
 **Step 1: Choose your approach**
 
-| Your sign-in | Use (CLI / MCP) | Section |
+| Your sign-in | Use (CLI / WICK MCP) | Section |
 | :--- | :--- | :--- |
 | Provider pages with a user name and password (one or two screens), no MFA | `--auth-step` / `authSteps` | [Recipe A](#recipe-a-sign-in-with-auth-steps-most-common) |
 | Conditional prompts, "Stay signed in?" pages, logic that steps cannot express | `--auth-script` / `authScript` | [Recipe B](#recipe-b-sign-in-with-a-script) |
@@ -561,7 +561,7 @@ With SSO, the app does not show a login form itself. It sends the browser to an 
 
 #### Recipe A: Sign in with auth steps (most common)
 
-1. **Open the protected page, not the provider.** Set `--login-url` (MCP: `loginUrl`) to a page of your app that needs a login. It redirects the browser to the provider, so you do not need to know the provider's address.
+1. **Open the protected page, not the provider.** Set `--login-url` (WICK MCP: `loginUrl`) to a page of your app that needs a login. It redirects the browser to the provider, so you do not need to know the provider's address.
 2. **Describe the provider's pages**, one `--auth-step` per action (`fill`, `click`, `wait`...), in the order a person would do them. Find the selectors with your browser's DevTools on the provider's sign-in page.
 3. **Wait for the second screen.** Most providers ask for the user name first and show the password field afterwards. Put a `wait::<password selector>` between the two screens.
 4. **Finish with a `wait` on something that only exists inside your app** (a navigation bar, the user's name). This guarantees the browser is back from the provider before the audit starts.
@@ -578,7 +578,7 @@ node cli/index.js audit "https://app.example.com/dashboard" \
   --auth-step "click::#sign-in" \
   --auth-step "wait::nav.main-navigation"
 ```
-The same in MCP (`audit_baseline` arguments): `loginUrl` is the protected page and `authSteps` is the same list as `{ "action": "fill", "target": "#username", "value": "..." }` objects. Later `interact_and_diff` calls keep the signed-in session.
+The same in WICK MCP (`audit_baseline` arguments): `loginUrl` is the protected page and `authSteps` is the same list as `{ "action": "fill", "target": "#username", "value": "..." }` objects. Later `interact_and_diff` calls keep the signed-in session.
 
 #### Recipe B: Sign in with a script
 
@@ -589,12 +589,12 @@ Use it when the steps are not enough, for example to dismiss an optional "Stay s
 A robot cannot answer an MFA prompt, so a person (or another tool) signs in once and WICK-AG-Lens reuses the result:
 
 1. Run with `-i -a sso-state.json`. A visible browser opens for 30 seconds: sign in and approve the MFA. The session is saved to `sso-state.json`. (Or save the file with `agent-browser` or Playwright; see [External Browser & `agent-browser` State Handoff](#5-external-browser--agent-browser-state-handoff--a--authstate).)
-2. Audit with only `-a sso-state.json` (MCP: `authState`). No login steps and no provider visit.
+2. Audit with only `-a sso-state.json` (WICK MCP: `authState`). No login steps and no provider visit.
 3. When the session expires, repeat step 1.
 
 #### Recipe D: Sign in once, reuse everywhere
 
-Add `-a <file>` (MCP: `saveAuthState`) to Recipe A or B and the session is saved right after the login; every later run needs only `-a <file>`. The saved file holds the cookies of **both** websites (the app and the provider), which is what makes the reuse work. Details and examples: [Log In Once, Save the Session, Reuse It](#log-in-once-save-the-session-reuse-it-headless).
+Add `-a <file>` (WICK MCP: `saveAuthState`) to Recipe A or B and the session is saved right after the login; every later run needs only `-a <file>`. The saved file holds the cookies of **both** websites (the app and the provider), which is what makes the reuse work. Details and examples: [Log In Once, Save the Session, Reuse It](#log-in-once-save-the-session-reuse-it-headless).
 
 **Step 2: Check that you really are signed in**
 
@@ -679,9 +679,9 @@ test('signs in once, saves the session, then reuses it with no login', async ({}
   expect(step.url).toBe(DASHBOARD_URL);
 });
 ```
-To assert accessibility results too, check `step.new_findings` (for example that a rule you care about reports nothing). The MCP equivalent, with the Playwright MCP client, is in [Session Protocol & Reading the Results](#session-protocol--reading-the-results).
+To assert accessibility results too, check `step.new_findings` (for example that a rule you care about reports nothing). The WICK MCP equivalent, called with the official MCP SDK client, is in [Session Protocol & Reading the Results](#session-protocol--reading-the-results).
 
-A complete, runnable version of these tests (CLI and MCP) runs against a local fake identity provider on a different origin: see [`tests/regression/login-methods.spec.js`](../tests/regression/login-methods.spec.js) in the repository (the SSO method is one of the five it runs, with the CLI and with MCP). It is the best place to copy patterns from.
+A complete, runnable version of these tests (CLI and WICK MCP) runs against a local fake identity provider on a different origin: see [`tests/regression/login-methods.spec.js`](../tests/regression/login-methods.spec.js) in the repository (the SSO method is one of the five it runs, with the CLI and with WICK MCP). It is the best place to copy patterns from.
 
 **Best practices**
 * **Use a dedicated test account** without MFA for automated audits, or sign in by hand once (Recipe C) and reuse the saved session.
@@ -695,9 +695,9 @@ A complete, runnable version of these tests (CLI and MCP) runs against a local f
 
 ## Viewing CLI Screenshots
 
-When you use the `-s` flag (or `includeScreenshot: true` in MCP), the snapshot is embedded dynamically after every action (baseline, clicks, etc.) directly in the JSON output under the `screenshot_base64` key.
+When you use the `-s` flag (or `includeScreenshot: true` in WICK MCP), the snapshot is embedded dynamically after every action (baseline, clicks, etc.) directly in the JSON output under the `screenshot_base64` key.
 
-It is exported as a **raw Base64 string** (e.g., `/9j/4AA...`) without the HTML Data URI prefix. This raw format is intentional, as multimodal AI agents using the MCP server require clean Base64 data without HTML prefixes to process visual inputs.
+It is exported as a **raw Base64 string** (e.g., `/9j/4AA...`) without the HTML Data URI prefix. This raw format is intentional, as multimodal AI agents using the WICK MCP server require clean Base64 data without HTML prefixes to process visual inputs.
 
 To view the image manually:
 1. **In the Browser:** Open a new tab, type `data:image/jpeg;base64,` into the address bar, paste your raw string immediately after it, and hit Enter.
@@ -712,7 +712,7 @@ Modern enterprise websites often use aggressive bot mitigation (e.g., Akamai), h
 
 When running a standard headless audit, these protections can result in incomplete scans (missing lazy-loaded elements) or broken CSS selectors (because an injected cookie banner shifts the DOM hierarchy).
 
-WICK-AG-Lens CLI solves this using a **Two-Step State Injection Workflow**. By capturing a human-verified browser state once, you can run perfect, fully-hydrated headless audits indefinitely.
+WICK CLI solves this using a **Two-Step State Injection Workflow**. By capturing a human-verified browser state once, you can run perfect, fully-hydrated headless audits indefinitely.
 
 ### Step 1: The One-Time Setup (Interactive Mode)
 Use the `-i` (interactive) flag to launch a visible browser, and the `-a` (auth-state) flag to specify where to save the session data.
@@ -762,9 +762,20 @@ node index.js audit https://www.example.com/ --wait-ms 3000 -a "example-state.js
 
 ## MCP Server & AI Agent Integration
 
-The MCP (Model Context Protocol) Server exposes WICK-AG-Lens tools directly to AI agents (like Claude), allowing them to authenticate, navigate pages, execute full user interactions, and receive delta logs of accessibility barriers created or resolved by their actions. It also pairs seamlessly with external browser automation tools—including Vercel's **`agent-browser`** CLI and the official **Playwright MCP**—via standard session state handoffs.
+The WICK MCP server (an MCP, Model Context Protocol, server) exposes WICK-AG-Lens tools directly to AI agents (like Claude), allowing them to authenticate, navigate pages, execute full user interactions, and receive delta logs of accessibility barriers created or resolved by their actions. It also pairs seamlessly with external browser automation tools—including Vercel's **`agent-browser`** CLI and the official **Playwright MCP**—via standard session state handoffs.
 
-### Exposed MCP Tools
+### Which MCP Is Which
+
+Three different things are called "MCP" in this guide. They do different jobs:
+
+| Name used here | What it is | Its tools | What it does |
+| :-- | :-- | :-- | :-- |
+| **WICK MCP** | This package's own MCP server (`wick-ag-lens`), started with `node cli/mcp-server.js` or `npx -y --package=wick-ag-lens wick-mcp`. In the agent's tool list its tools appear as `wick-ag-lens:*` | `audit_baseline`, `interact_and_diff`, `get_audit_trail` | Runs the accessibility audits. It is the same audit engine as the CLI |
+| **Playwright MCP** | A separate, general-purpose browser server (`@playwright/mcp`), not part of this package | `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_storage_state`... | Only drives a browser (scouting the page, logging in). It runs no WICK-AG-Lens audits |
+| **MCP SDK client** | The official library (`@modelcontextprotocol/sdk`) that code uses to call any MCP server | None. It is not a server | Appears only in the test example below, where it calls the WICK MCP server |
+
+From here on, "WICK MCP" always means the first row and "Playwright MCP" the second. **WICK CLI** is this package's command-line tool (`wick-ag-lens audit`, the same audit engine as WICK MCP, run from a shell). In the CLI and authentication sections above, "MCP" next to the CLI also means WICK MCP. `agent-browser` is neither: it is a command-line tool, not an MCP server.
+### Exposed WICK MCP Tools
 * `audit_baseline`: Authenticates (if configured) and runs a full baseline audit scan on a target URL. Supports:
   * **Authentication:** `loginUrl`, shorthand `user`/`pass`, ordered `authSteps` (`[{ action, target, value }]`), `authScript` (custom JS module path), `authState` (path to an existing Playwright/`agent-browser` storageState JSON file; it is only loaded, never written), and `saveAuthState` (path where the session created by the login above is **written**, to be reused later through `authState`; see [Log In Once, Save the Session, Reuse It](#log-in-once-save-the-session-reuse-it-headless)).
   * **Scope & Filtering:** `requestedAudits`, `wcagVersions`, and `wcagLevels`.
@@ -801,58 +812,25 @@ The sizes below were **measured** on the benchmark shop's 15-step journey (login
 
 The key point: **the replies of the individual calls already carry the findings.** The baseline and the 15 step replies add up to about 95K-130K tokens of context, and the full trail (about 430 KB, 108K-144K tokens) repeats the same data. Calling `get_audit_trail` without `outputFile` therefore roughly **doubles** what the report costs in context.
 
-| Route and call | Where the report goes | Tokens used (input / output) | Extra tokens to also keep a file |
+| Call | What comes back | Size | Estimated tokens |
 | :-- | :-- | :-- | :-- |
-| **CLI** (`... > ./wick-report.json`; Tier 2 + CLI Fallback, or CLI alone) | A file, written by the shell | Output: the command, about 100-200 tokens, with or without the redirect. Input: only what a short script prints from the file, about 1-3K | **None.** The redirect is part of the command already |
-| **MCP** `audit_baseline` | Into the conversation (one entry, with the dictionary) | Input: about 100 KB, **25K-34K tokens**, that stays in context for every later call | Not applicable: this reply is always returned. The file is written later, by `get_audit_trail` |
-| **MCP** `interact_and_diff` (15 calls) | Into the conversation (one step each) | Input: 9-40 KB per step, **about 5K-6K tokens on average** (largest step 10K-13K), 73K-97K for the 15 | Not applicable: always returned. It is the per-step feedback the agent needs |
-| **MCP** `get_audit_trail` **without** `outputFile` | Into the conversation (the whole trail, again) | Input: about 430 KB, **108K-144K tokens**, on top of the replies above, and it stays in context for every later call (cached input is cheaper, not free) | Not applicable |
-| **MCP** `get_audit_trail` **with** `outputFile` | A file, written by the server | Output: about 25 tokens for the parameter. Input: the confirmation, about 320 bytes, **80-105 tokens** | **None.** This is the cheap way to keep the report on the MCP routes (Tier 1, Tier 2 with MCP, Tier 3) |
-| **MCP tool schemas** (3 tools) | Part of every request | Input: about 5 KB, **1.3K-1.7K tokens on every turn**, with or without a saved file | None |
-| **Tier 3** (no terminal) after `outputFile` | The file exists, but the agent has no shell to read it with | Writing: as the row above. Reading: if the agent needs remediation text for audits first seen after the baseline, it must call `get_audit_trail` **without** `outputFile` (108K-144K input tokens) or use a file-reading tool (the same size) | **The save is free; the read is not.** Use `outputFile` when the goal is the file for the viewer or analysis, not the agent's own written summary |
-| **The model writing the file itself** from what it read (do not do this) | A file, typed by the model | Output: about the size of the report, 108K-144K tokens (roughly $1-3 per run at current prices), after it has been read into context first. It can also introduce typos | **Very high.** Use `outputFile` or the CLI redirect instead |
+| `audit_baseline` | One entry plus the rule dictionary. Always returned | about 100 KB | **25K-34K**, and it stays in context for every later call |
+| `interact_and_diff` (15 calls) | One step each. Always returned: it is the per-step feedback the agent needs | 9-40 KB each, about 19 KB on average | **5K-6K on average** (largest 10K-13K), **73K-97K** for the 15 |
+| `get_audit_trail` **without** `outputFile` | The whole trail again, on top of the replies above | about 430 KB | **108K-144K**, and it stays in context for every later call |
+| `get_audit_trail` **with** `outputFile` | A short confirmation. The trail goes to a file written by the server | about 320 bytes | **80-105** (plus about 25 output tokens for the parameter) |
+| The 3 tool schemas | Part of every request, with or without a saved file | about 5 KB | **1.3K-1.7K on every turn** |
 
-In short: **the CLI redirect and `outputFile` are free ways to keep the report. Putting the full report in the model's context, or having the model write it, is what costs tokens.**
+Three more cases:
 
-#### Cost by route and model (estimates)
+* **CLI route:** the shell redirect (`... > ./wick-report.json`) is already part of the command, so keeping the file costs nothing extra. The model reads only what a short script prints from the file, about 1-3K tokens.
+* **Tier 3 (no terminal):** the save is free, the read is not. With no shell, the agent can read the file back only through a file-reading tool or by calling `get_audit_trail` without `outputFile`, either of which is 108K-144K input tokens. Use `outputFile` when the goal is the file for the viewer or for analysis, not the agent's own written summary.
+* **Do not let the model write the file itself** from what it read. It has to read the report first and then type it back, about 108K-144K output tokens (roughly $1-3 per run), and it can introduce typos. Use `outputFile` or the CLI redirect instead.
 
-The same job on each route and model. Only the first row is measured (the average of three real runs per model, from the [skill evaluation](../tests/benchmark/reports/skill-eval-2026-11-27.md)). The others are **estimates** built on that baseline and the measured MCP reply sizes, so use them for the order of magnitude, not as prices.
-
-- **New input:** text the model reads for the first time (fresh input plus cache writes, about 1.25 times the input price).
-- **Cache reads:** context re-read on later turns, at about 5% of the input price.
-- **Output:** tokens the model writes.
-
-| Route | Browsing tool | Model | New input | Cache reads | Output | Est. cost | Basis |
-| :-- | :-- | :-- | --: | --: | --: | --: | :-- |
-| **Tier 2 + CLI** | `agent-browser` | Haiku | 99K | 1.84M | 25K | $0.04 | measured |
-| | | Sonnet | 76K | 0.80M | 9K | $0.36 | measured |
-| | | Opus | 86K | 1.05M | 12K | $0.88 | measured |
-| **CLI only, selectors known** | none | Haiku | 59K | 1.1M | 15K | $0.03 | estimated |
-| | | Sonnet | 46K | 0.48M | 5K | $0.22 | estimated |
-| | | Opus | 52K | 0.63M | 7K | $0.53 | estimated |
-| **Playwright MCP + CLI** (not a skill tier) | Playwright MCP | Haiku | 120K | 2.2M | 30K | $0.05 | estimated |
-| | | Sonnet | 92K | 0.96M | 11K | $0.44 | estimated |
-| | | Opus | 104K | 1.3M | 14K | $1.06 | estimated |
-| **Tier 1** + `outputFile` | none | Haiku | 174K | 2.3M | 15K | $0.05 | estimated |
-| | | Sonnet | 161K | 1.7M | 5K | $0.62 | estimated |
-| | | Opus | 167K | 1.8M | 7K | $1.34 | estimated |
-| **Tier 2 + MCP** + `outputFile` | `agent-browser` | Haiku | 214K | 3.0M | 25K | $0.07 | estimated |
-| | | Sonnet | 191K | 2.0M | 9K | $0.77 | estimated |
-| | | Opus | 201K | 2.25M | 12K | $1.69 | estimated |
-| **Tier 2 + MCP**, full trail, no `outputFile` | `agent-browser` | Haiku | 340K | 3.3M | 25K | $0.09 | estimated |
-| | | Sonnet | 317K | 2.25M | 9K | $1.11 | estimated |
-| | | Opus | 327K | 2.5M | 12K | $2.37 | estimated |
-| **Tier 3** + `outputFile` | Playwright MCP | Haiku | 235K | 3.4M | 30K | $0.08 | estimated |
-| | | Sonnet | 207K | 2.2M | 11K | $0.84 | estimated |
-| | | Opus | 219K | 2.5M | 14K | $1.88 | estimated |
-
-**How the estimates were built.** The MCP extra is the measured reply sizes turned into tokens (bytes divided by 3 to 4): about +115K new input and +1.2M cache reads, with no extra output. A full trail adds +126K new input and +0.25M cache reads. "No scouting" rows assume scouting is about 40% of a CLI run (a guess: scouting was never measured on its own). Playwright MCP browsing adds about 53% to that scouting share, from the [guided benchmark](../tests/benchmark/reports/guided-2026-11-25.md). Prices are list prices, and the figures assume prompt caching works (without it, re-reading the same context would cost about 20 times more).
-
-**Audit conditions behind the numbers.** The benchmark shop, deliberately full of accessibility problems, behind a login: about 75 active issues plus 93 informative items at the end. WCAG 2.0 and 2.1, levels A and AA, all 55 audits available (33 reported something), no screenshots. The measured baseline ran an 11-audit-point purchase journey; the MCP reply sizes were measured on the benchmark's 15-step journey ([report](../tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)), so the MCP rows are probably about 25% high for the shorter journey. A normal page produces much smaller replies than this one.
+In short: **the CLI redirect and `outputFile` are free ways to keep the report. Putting the full report in the model's context, or having the model write it, is what costs tokens.** What each full route costs in tokens and dollars is in [Table 2](#table-2-report-size-tokens-and-cost-by-route) under [How the Skill Routes Tasks](#how-the-skill-routes-tasks).
 
 #### Example: driving the protocol from a Playwright test
 
-This is how the package's own test suite calls the server (see [`tests/regression/audits.spec.js`](../tests/regression/audits.spec.js)). It uses the official MCP SDK client, so it talks to the server exactly as an AI agent would. No Playwright MCP is involved: Playwright is only the test runner.
+This is how the package's own test suite calls the server (see [`tests/regression/audits.spec.js`](../tests/regression/audits.spec.js)). The WICK MCP server is the one being called. The caller is the official MCP SDK client (`@modelcontextprotocol/sdk`, a generic library for calling any MCP server from code), so it talks to the server exactly as an AI agent would. No Playwright MCP server is involved: Playwright is only the test runner.
 
 ```js
 import { test, expect } from '@playwright/test';
@@ -896,7 +874,7 @@ test('baseline -> interact_and_diff -> get_audit_trail', async () => {
 ```
 
 ### Handling Cookie Banners Dynamically with AI
-When building CLI tools for humans, workarounds like 30-second pauses and interactive (`-i`) flags are necessary to handle obstacles like Cookie Consent banners. However, when exposing these same tools via an MCP Server, **the AI becomes the human.** 
+When building CLI tools for humans, workarounds like 30-second pauses and interactive (`-i`) flags are necessary to handle obstacles like Cookie Consent banners. However, when exposing these same tools via the WICK MCP server, **the AI becomes the human.** 
 
 If you hook this up to an AI agent that has access to WICK-AG-Lens MCP tools, the AI can handle banners and firewalls dynamically, eliminating the need for manual state injection:
 
@@ -908,7 +886,7 @@ If you hook this up to an AI agent that has access to WICK-AG-Lens MCP tools, th
 3. **The Clean State is Achieved**
    Under the hood, WICK-AG-Lens clicks that exact button, waits for the DOM to settle (removing the banner and restoring the page structure), and generates the new accessibility delta snapshot automatically.
 
-### Running & Testing the MCP Server
+### Running & Testing the WICK MCP Server
 To test the server locally using the Anthropic MCP Inspector:
 ```bash
 cd cli
@@ -930,11 +908,9 @@ Use the **absolute** path of `cli/mcp-server.js` in your copy of the repository.
 
 Where the entry goes depends on the client:
 
-| Client | Where | Notes |
-| :-- | :-- | :-- |
-| **Claude Desktop** | `claude_desktop_config.json`: Windows `%APPDATA%\Claude\`, macOS `~/Library/Application Support/Claude/` | In the app: **Settings → Developer → Edit Config** opens the file's folder. Create the file if it does not exist, and **restart Claude Desktop** after saving. |
-| **Claude Code** | `.mcp.json` in your project's root folder (create it), or run `claude mcp add wick-ag-lens -- node /absolute/path/to/wick-ag-lens/cli/mcp-server.js` | `.mcp.json` is meant to be committed so the whole team gets the server; Claude Code asks for approval the first time it sees it. |
-| **Cursor** | `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for all projects | Same `mcpServers` block. |
+* **Claude Desktop:** `claude_desktop_config.json`, in `%APPDATA%\Claude\` on Windows or `~/Library/Application Support/Claude/` on macOS. In the app, **Settings → Developer → Edit Config** opens the file's folder. Create the file if it does not exist, and **restart Claude Desktop** after saving.
+* **Claude Code:** `.mcp.json` in your project's root folder (create it), or run `claude mcp add wick-ag-lens -- node /absolute/path/to/wick-ag-lens/cli/mcp-server.js`. `.mcp.json` is meant to be committed so the whole team gets the server; Claude Code asks for approval the first time it sees it.
+* **Cursor:** `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for all projects. Same `mcpServers` block.
 
 Other MCP clients (Windsurf, Cline, ...) use the same `mcpServers` block in their own settings file; check the client's documentation for its location. After restarting the client, the tools `audit_baseline`, `interact_and_diff` and `get_audit_trail` should appear in its list of MCP tools.
 
@@ -950,7 +926,7 @@ Because `agent-browser` operates on the **accessibility tree** while WICK-AG-Len
 1. **Scout & Session Handoff (`agent-browser` → WICK-AG-Lens):**
    * **Lightweight Navigation & Auth Protocols:** An AI agent uses `agent-browser` (`open`, `snapshot -i`, `click @e1`, `fill @e2 "..."`), `agent-browser auth login <profile>` (AES-256-GCM encrypted credential vault), or `agent-browser --auto-connect` (attaching to an already-authenticated Chrome session) to bypass complex login flows using minimal tokens.
    * **Zero-Conversion State Sharing:** Running `agent-browser state save auth-state.json` exports a standard Playwright `storageState` JSON file (cookies and `localStorage`). It is a file hand-over between two separate browsers: `sessionStorage` is not included (see [what the handoff covers](#what-the-handoff-covers-and-what-it-does-not)).
-   * **Deep DOM Audit:** The AI passes `auth-state.json` directly into WICK-AG-Lens via the CLI (`-a auth-state.json`) or MCP (`audit_baseline` with `authState: "auth-state.json"`) to run all 55 heuristic DOM/CSS audits without repeating the login flow.
+   * **Deep DOM Audit:** The AI passes `auth-state.json` directly into WICK-AG-Lens via the CLI (`-a auth-state.json`) or WICK MCP (`audit_baseline` with `authState: "auth-state.json"`) to run all 55 heuristic DOM/CSS audits without repeating the login flow.
 
 2. **Accessibility Blind-Spot Resolution (WICK-AG-Lens → `agent-browser`):**
    * Because `agent-browser` relies on semantic roles and accessible names to generate `@e` tags, poorly coded interactive controls (such as `<div onclick="...">` without a `role`, or unlabeled inputs) are ambiguous in its snapshots (a clickable `<div>` is listed only as a generic "clickable", never as a button).
@@ -969,7 +945,7 @@ agent-browser wait --url "**/dashboard"
 # 2. Export authenticated session state (cookies & localStorage)
 agent-browser state save auth-state.json
 
-# 3. Hand off session state to WICK-AG-Lens CLI (or pass authState to MCP audit_baseline)
+# 3. Hand off session state to WICK CLI (or pass authState to WICK MCP audit_baseline)
 node index.js audit "https://shop.example.com/dashboard" \
   -a auth-state.json \
   --wcag-version="2.0,2.1" \
@@ -983,7 +959,7 @@ If your AI agent uses a general-purpose browser automation MCP server (such as t
 2. **State Sharing:** The AI instructs Playwright MCP to export the current browser session state (`cookies` and `localStorage`) to a file (e.g., `state.json`).
 3. **The Audit Agent (WICK-AG-Lens MCP):** The AI calls `wick-ag-lens:audit_baseline`, passing `authState: "state.json"`. WICK-AG-Lens boots its own headless Playwright instance, injects the cookies, and runs the audit on the exact page the first agent left off on.
 
-**Example Handoff Workflow (MCP):**
+**Example Handoff Workflow (Playwright MCP + WICK MCP):**
 * *AI Action 1 (Playwright MCP):* `browser_navigate(url: "https://shop.example.com")`
 * *AI Action 2 (Playwright MCP):* Authenticate, then export the storage state to `state.json` with `browser_storage_state(filename: "state.json")` (requires Playwright MCP's `--caps=storage`).
 * *AI Action 3 (WICK-AG-Lens MCP):* `audit_baseline(url: "https://shop.example.com/dashboard", authState: "state.json")`
@@ -1015,12 +991,82 @@ audit_baseline(url: "https://shop.example.com/dashboard", authState: "state.json
 
 ## AI Agent Skill Setup (`SKILL.md`)
 
-WICK-AG-Lens includes a portable, token-efficient **Agent Skill** ([`skills/wick-ag-lens/SKILL.md`](../skills/wick-ag-lens/SKILL.md)) that teaches AI coding assistants how to orchestrate **WICK-AG-Lens MCP/CLI**, **`agent-browser`**, and **Playwright MCP** while preventing Base64 screenshot bloat and noisy informative payloads from exhausting context windows.
+WICK-AG-Lens includes a portable, token-efficient **Agent Skill** ([`skills/wick-ag-lens/SKILL.md`](../skills/wick-ag-lens/SKILL.md)) that teaches AI coding assistants how to orchestrate **WICK-AG-Lens CLI/MCP**, **`agent-browser`**, and **Playwright MCP** while preventing Base64 screenshot bloat and noisy informative payloads from exhausting context windows.
 
 ### How the Skill Routes Tasks
-* **Tier 1 — Direct WICK-AG-Lens MCP (Fastest):** Used when target URLs and CSS selectors (including login forms) are known, passing authentication steps directly into `audit_baseline` and chaining `interact_and_diff`.
-* **Tier 2 — `agent-browser` CLI + WICK-AG-Lens (Token-Efficient Scouting):** Used in terminal-enabled environments when exploring unfamiliar SPAs—scouting with compact `@e` accessibility snapshots (fewer tokens than Playwright MCP: about 35% fewer, or Playwright MCP about 53% more, in [our benchmark](../tests/benchmark/reports/guided-2026-11-25.md) of the browsing tools alone, without the skill, 15 steps, 5 runs each; it varies with page size, task length and tool versions), exporting session state via `agent-browser state save`, and handing off to WICK-AG-Lens for deep DOM delta audits.
-* **Tier 3 — Playwright MCP + WICK-AG-Lens MCP (Sandboxed Fallback):** Used in environments without shell access (such as Claude Desktop) when dynamic page discovery is needed before running WICK-AG-Lens audits.
+
+The skill picks the cheapest route that works. In this section **WICK MCP** is this package's audit server and **Playwright MCP** is the separate browser server (see [Which MCP Is Which](#which-mcp-is-which)). A **route** is a combination of three things: who scouts the page (if anyone), who runs the audit (the WICK CLI or the WICK MCP tools), and what happens to the report. The three tiers group the routes:
+
+This section goes in this order: the tiers, the order the skill follows, the analysis the numbers come from, **Table 1** (what each route needs and what the agent does) and **Table 2** (report size, tokens and cost for the same routes, row for row).
+
+* **Tier 1: selectors known.** You already know the URL, the login and the selectors (or can read them with one baseline audit), so there is nothing to scout. The audit runs with the WICK CLI (one shell command), or with the WICK MCP tools when there is no terminal.
+* **Tier 2: page or login unknown, terminal available.** The agent scouts the page and logs in first, with `agent-browser` or, if that is what you have, Playwright MCP, then audits with the CLI. It uses the WICK MCP tools for the audit only when it must read each step's findings before choosing the next action. Scouting with `agent-browser` uses fewer tokens than Playwright MCP: about 35% fewer, or Playwright MCP about 53% more, in [our benchmark](../tests/benchmark/reports/guided-2026-11-25.md) of the browsing tools alone, without the skill, 15 steps, 5 runs each; it varies with page size, task length and tool versions.
+* **Tier 3: no terminal.** The agent scouts with Playwright MCP and audits with the WICK MCP tools. It is the most expensive route and is used only when there is no shell (for example, Claude Desktop).
+
+**The order the skill follows**, from the cheapest route to the most expensive. The multiples are estimates of the same journey's cost, with Tier 2 (`agent-browser` + CLI) as 1× (Sonnet, from Table 2 below). The setup is what each route needs beyond the `wick-ag-lens` package; Table 1 lists it in full.
+
+1. **A terminal, and the selectors are known:** Tier 1 with the CLI, about 0.6×. Setup: nothing else.
+2. **A terminal, and the page or login is unknown:** Tier 2 with the CLI, scouting with `agent-browser`, 1×. Setup: `agent-browser`. If `agent-browser` is missing, it scouts with Playwright MCP instead, about 1.4×. Setup: a Playwright MCP entry in the client's MCP config.
+3. **No terminal, the WICK MCP, and the selectors are known:** Tier 1 with the WICK MCP tools, about 1.7×. Setup: a WICK MCP entry in the client's MCP config.
+4. **No terminal, Playwright MCP and the WICK MCP:** Tier 3, about 2.5×. Setup: two MCP entries.
+5. **None of these:** the skill says which tool is missing and does not guess.
+
+The WICK MCP tools put every reply in context (about 100K tokens or more on a long journey), while the CLI writes the report to a file. So the skill does not choose the WICK MCP tools just because they are installed. With a terminal it audits with them (Tier 2 with the WICK MCP tools, about 2.1×) only when it needs each step's findings in order to decide the next action.
+
+#### The analysis behind the numbers
+
+All numbers on this page come from the same kind of analysis, so they can be compared:
+
+* **Page:** the benchmark shop (`bench-shop`), a realistic store behind a login that is **deliberately full of accessibility problems**. A normal page produces much smaller reports.
+* **Journey:** log in, then 15 actions, for example searching "tent", opening and ticking a brand filter, opening the quick view, adding to the cart, going to checkout, typing an invalid email and placing the order. The tool audits after the page loads and after each action.
+* **Settings:** WCAG 2.0 and 2.1, levels A and AA, all 55 audits available (33 reported something), no screenshots.
+* **Result:** about 75 active issues plus 93 informative items at the end. The JSON report is about **420 KB** (roughly 110K–145K tokens if it were all read into context).
+* **Journey length:** the skill evaluation used an 11-point version of the journey (report about 300 KB); the guided benchmark and the WICK MCP reply sizes used the 15-action one.
+
+#### Table 1: the routes, what each needs and what the agent does
+
+"Available to the agent" is a capability, not an installation: for example, the agent either has a shell tool or it does not. "Needs explicit setup" is what you must install or configure first. The wick-ag-lens package can instead be fetched on first use by `npx`, which makes its install optional.
+
+| Tier | Route | Available to the agent (not installed) | Needs explicit setup | Fetched on first use by `npx` (instead of installing) | Scouting tool | Audit tool | How the journey is given | Selectors needed? | What the agent does | Agent's weight |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| Tier 1 | WICK MCP, selectors known | Nothing beyond the WICK MCP tools. No terminal needed | wick-ag-lens package installed in your project. The WICK MCP entry in the client's MCP config, then a client restart or approval. Node.js installed. Chromium for Playwright installed | The wick-ag-lens package, if the entry uses `npx -y --package=wick-ag-lens wick-mcp`, so the project install is not needed | None | WICK MCP: `audit_baseline`, then `interact_and_diff` once per step | The user gives each step with its selector, for example `click::#cart-btn` | **Yes**, supplied by the user. The agent doesn't look for them | **Before:** nothing. **During:** calls `audit_baseline`, then `interact_and_diff` once per step, in order. **Reading:** reads every reply (the findings, about 100K+ tokens), because the replies are the results | Medium to heavy: one model turn per step |
+| Tier 1 | WICK CLI, selectors known | A shell tool (terminal) | wick-ag-lens package installed in your project. Node.js installed. Chromium for Playwright installed | The wick-ag-lens package, through `npx wick-ag-lens audit`, so the project install is not needed | None | WICK CLI, one command | The user gives each step with its selector, as `--step "click::#cart-btn"` flags | **Yes**, supplied by the user | **Before:** nothing. **During:** writes one command with all the `--step` flags, runs it and waits. **Reading:** runs a short script on the saved file and reads a 1–3K summary | Light |
+| Tier 2 | `agent-browser` scouting + WICK CLI (benchmark approach A) | A shell tool (terminal) | wick-ag-lens package installed in your project. `agent-browser` installed (the benchmark pre-installed it locally and ran `npx --no-install agent-browser ...`). A Chrome or Chromium that `agent-browser` can find (`npx agent-browser doctor`). Node.js installed. Chromium for Playwright installed | The wick-ag-lens package, through `npx wick-ag-lens audit`. `agent-browser` too in principle, but untested here | `agent-browser` | WICK CLI, one command | Plain-language steps, for example "search tent, open the filter, add to cart". The agent builds the command and the selectors | **No.** The agent finds them while scouting | **Before:** scouts with `agent-browser` (snapshot, log in, turns snapshot lines into selectors, saves the session). **During:** assembles the CLI command from the plain-language steps and runs it. **Reading:** reads a short summary from the saved file | Medium: scouting is most of the cost |
+| Tier 2 | Playwright MCP scouting + WICK CLI (benchmark approach B) | A shell tool (terminal) | wick-ag-lens package installed in your project. A Playwright MCP entry in the client's MCP config, with `--caps=core,storage`. Node.js installed. Chromium for Playwright installed | The wick-ag-lens package, through `npx wick-ag-lens audit`. The Playwright MCP package, if its entry uses `npx` | Playwright MCP | WICK CLI, one command | Plain-language steps, as above | **No.** Found while scouting | **Before:** scouts with Playwright MCP (snapshot, log in, builds selectors), which takes about 53% more tokens than `agent-browser`. **During:** assembles the CLI command and runs it. **Reading:** reads a short summary from the saved file | Medium to heavy: scouting costs more |
+| Tier 2 | `agent-browser` scouting + WICK MCP | A shell tool (terminal) | wick-ag-lens package installed in your project. The WICK MCP entry in the client's MCP config, with a client restart or approval. `agent-browser` installed. A Chrome or Chromium that `agent-browser` can find. Node.js installed. Chromium for Playwright installed | The wick-ag-lens package, through the entry (`npx -y --package=wick-ag-lens wick-mcp`). `agent-browser` too in principle, but untested here | `agent-browser` | WICK MCP, one call per step | Plain-language steps, as above | **No.** Found while scouting | **Before:** scouts with `agent-browser` and saves the session. **During:** calls the WICK MCP once per step, passing the saved session as `authState`. **Reading:** reads every reply (the findings) | Heavy: scouting plus every reply |
+| Tier 3 | Playwright MCP scouting + WICK MCP, no terminal | Nothing: the agent has no shell by definition | wick-ag-lens package installed in your project. A Playwright MCP entry in the client's MCP config, with `--caps=core,storage`. The WICK MCP entry in the client's MCP config. A client restart or approval. Node.js installed. Chromium for Playwright installed | The wick-ag-lens package and the Playwright MCP package, if their entries use `npx` | Playwright MCP | WICK MCP, one call per step | Plain-language steps, as above | **No.** Found while scouting | **Before:** scouts with Playwright MCP and exports the session (storage state). **During:** calls the WICK MCP once per step. **Reading:** reads every reply. With no terminal, it can't read a saved file back cheaply | Heaviest |
+
+In every route the agent ends by writing the final answer in the skill's format: the tier and why, a Health Summary, step-by-step highlights, a remediation table, a manual-review list and the detection confidence. That costs about 5–14K output tokens. The audit itself is run by wick's own code in its own browser and costs no model tokens while it runs. A person or CI can also run the CLI directly with known selectors: that uses no model tokens and gives the same JSON file.
+
+#### Table 2: report size, tokens and cost by route
+
+* **Fresh tokens** are what the model reads for the first time plus what it writes (new input plus output). This is the number to compare with "the agent used about 100K tokens".
+* **Total tokens** also count every re-read of the context. Each model turn re-sends the conversation, and the part already seen is read from the cache at about 5% of the input price. The total is large by design and is not what you pay for.
+* **Cost** is calculated from three kinds of tokens at three different prices, not from the total. In the measured Sonnet row, the cache re-reads are the biggest token count but only $0.08 of the $0.36. The figures assume prompt caching works (without it, re-reading would cost about 20 times more).
+* Token counts are Sonnet's. Costs are in USD, at list prices.
+
+| Tier | Route | What happens to the report | Is the report's content in the model's context? | Size of the report | Fresh tokens | Total tokens (incl. cache re-reads) | Cost Haiku | Cost Sonnet | Cost Opus | Measured or estimated |
+| :-- | :-- | :-- | :-- | :-- | --: | --: | --: | --: | --: | :-- |
+| Tier 1 | WICK MCP, selectors known | Saved to a file, by calling `get_audit_trail` with the `outputFile` option | The findings come back in the call replies. The file adds about 100 tokens | A file on disk of about 410–430 KB. The findings reach the model as call replies totalling about 375–395 KB (baseline about 100 KB, each step about 19 KB) | 166K | 1.87M | $0.05 | $0.62 | $1.34 | **Estimate.** Built from the measured sizes of the MCP replies (baseline about 100 KB, each step about 19 KB) turned into tokens, plus the model's own work. No agent has run this route |
+| Tier 1 | WICK MCP, selectors known | No file: the agent never calls `get_audit_trail` | The findings come back in the call replies | No file. The findings reach the model as call replies totalling about 375–395 KB (baseline about 100 KB, each step about 19 KB) | 166K | 1.87M | $0.05 | $0.62 | $1.34 | **Estimate.** Built from the measured sizes of the MCP replies (baseline about 100 KB, each step about 19 KB) turned into tokens, plus the model's own work. It is the same as the saved-file row minus about 100 tokens. No agent has run this route |
+| Tier 1 | WICK MCP, selectors known | Full report returned into context, no file (`get_audit_trail` without `outputFile`) | The call replies, plus the whole trail a second time | No file. Call replies of about 375–395 KB, plus the full trail of about 410–430 KB returned a second time | 292K | 2.24M | $0.07 | $0.96 | $2.02 | **Estimate.** The two rows above plus the measured size of the full trail (about 430 KB, roughly 108K–144K tokens) returned a second time. No agent has run this route |
+| Tier 1 | WICK CLI, selectors known | Saved to a file by the shell redirect | No. Only a short summary | A file on disk of about 420 KB. The model reads only a summary of 1–3K tokens | 51K | 0.53M | $0.03 | $0.22 | $0.53 | **Estimate.** The measured `agent-browser` + WICK CLI run with the scouting part removed. Scouting is assumed to be about 40% of a run, which is a guess because it was never measured on its own. No agent has run this route |
+| Tier 2 | `agent-browser` scouting + WICK CLI (benchmark approach A) | Saved to a file by the shell redirect | No. Only a short summary | A file on disk of about 300 KB in the skill evaluation (11-point journey) and about 421 KB in the guided benchmark (15 actions). The model reads only a short summary | 85K | 0.89M | $0.04 | $0.36 | $0.88 | **Measured.** Average of 3 real runs per model (Haiku, Sonnet, Opus) in the skill evaluation. The guided benchmark's 5 Sonnet runs gave about 66K fresh tokens, 1.0M total and $0.33 |
+| Tier 2 | `agent-browser` scouting + WICK CLI (benchmark approach A) | Printed into context instead of redirected (a mistake the skill warns against) | Yes, the whole report | The whole file, about 421 KB, printed into context | 211K | 1.26M | $0.06 | $0.70 | $1.56 | **Estimate.** The measured run above plus the measured size of the full report (about 421 KB, roughly 108K–144K tokens) printed into context instead of saved. No agent has run it this way |
+| Tier 2 | Playwright MCP scouting + WICK CLI (benchmark approach B) | Saved to a file by the shell redirect | No. Only a short summary | A file on disk of about 421 KB (guided benchmark, 15 actions). The model reads only a short summary | 108K | 1.64M | $0.06 | $0.49 | $1.31 | **Sonnet is measured:** average of 5 real runs in the guided benchmark. **Haiku and Opus are estimates:** the measured `agent-browser` cost for each model, scaled by the measured +48% for Playwright MCP |
+| Tier 2 | `agent-browser` scouting + WICK MCP | Saved to a file, by calling `get_audit_trail` with the `outputFile` option | The findings come back in the call replies. The file adds about 100 tokens | A file on disk of about 410–430 KB. The findings reach the model as call replies totalling about 375–395 KB | 200K | 2.20M | $0.07 | $0.77 | $1.69 | **Estimate.** The measured `agent-browser` + WICK CLI run plus the measured sizes of the MCP replies (about +115K new input and +1.2M cache reads, no extra output). No agent has run this route |
+| Tier 2 | `agent-browser` scouting + WICK MCP | No file: the agent never calls `get_audit_trail` | The findings come back in the call replies | No file. The findings reach the model as call replies totalling about 375–395 KB | 200K | 2.20M | $0.07 | $0.77 | $1.69 | **Estimate.** The measured `agent-browser` + WICK CLI run plus the measured sizes of the MCP replies (about +115K new input and +1.2M cache reads, no extra output). It is the same as the saved-file row minus about 100 tokens. No agent has run this route |
+| Tier 2 | `agent-browser` scouting + WICK MCP | Full report returned into context, no file | The call replies, plus the whole trail a second time | No file. Call replies of about 375–395 KB, plus the full trail of about 410–430 KB returned a second time | 326K | 2.58M | $0.09 | $1.11 | $2.37 | **Estimate.** The two rows above plus the full trail returned a second time (+126K new input and +0.25M cache reads). No agent has run this route |
+| Tier 3 | Playwright MCP scouting + WICK MCP, no terminal | Saved to a file, by calling `get_audit_trail` with the `outputFile` option | The findings come back in the call replies. With no shell, reading the file back costs 108–144K tokens | A file on disk of about 410–430 KB. The findings reach the model as call replies totalling about 375–395 KB | 223K | 2.96M | $0.09 | $0.90 | $2.01 | **Estimate.** The measured Playwright MCP scouting run (guided benchmark) plus the measured sizes of the MCP replies. No agent has run this route |
+| Tier 3 | Playwright MCP scouting + WICK MCP, no terminal | No file: the agent never calls `get_audit_trail` | The findings come back in the call replies | No file. The findings reach the model as call replies totalling about 375–395 KB | 223K | 2.96M | $0.09 | $0.90 | $2.01 | **Estimate.** The measured Playwright MCP scouting run (guided benchmark) plus the measured sizes of the MCP replies. It is the same as the saved-file row minus about 100 tokens. No agent has run this route |
+| Tier 3 | Playwright MCP scouting + WICK MCP, no terminal | Full report returned into context, no file | The call replies, plus the whole trail a second time | No file. Call replies of about 375–395 KB, plus the full trail of about 410–430 KB returned a second time | 349K | 3.34M | $0.11 | $1.24 | $2.69 | **Estimate.** The two rows above plus the full trail returned a second time (+126K new input and +0.25M cache reads). No agent has run this route |
+
+Reading the table:
+
+* **Saving the report to a file costs nothing extra on any route.** What adds cost is putting the full report in context: the "full report returned into context" rows add about 126K fresh tokens (about $0.34 on Sonnet).
+* **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn.
+* **Caveats:** the MCP rows were sized on the 15-step journey, so they are probably about 25% high against the 11-point CLI baseline. Their cost is an estimate until an agent runs them. The CLI-only row relies on the guess that scouting is about 40% of a run. Haiku and Opus figures for the Playwright MCP row are scaled from Sonnet.
+* **Sources:** the [skill evaluation](../tests/benchmark/reports/skill-eval-2026-11-27.md) (3 runs per model), the [guided benchmark](../tests/benchmark/reports/guided-2026-11-25.md) (5 runs per approach, Sonnet) and the [WICK MCP reply sizes](../tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md) (measured with no model).
 
 ### What We Measured
 Two measurements back the claims about the skill. Both are small and indicative, not statistical:
@@ -1073,7 +1119,7 @@ When pairing `wick-ag-lens` with `agent-browser` and Playwright MCP, keep `agent
 
 ## CLI & MCP JSON Output Format
 
-When executing WICK-AG-Lens programmatically via the Headless CLI or consuming it as an AI agent through the MCP Server, the output is generated as a structured JSON payload. This payload provides a complete historical timeline of the session, tracking the accessibility state across multiple pages, interactions, and DOM mutations.
+When executing WICK-AG-Lens programmatically via the Headless CLI or consuming it as an AI agent through the WICK MCP Server, the output is generated as a structured JSON payload. This payload provides a complete historical timeline of the session, tracking the accessibility state across multiple pages, interactions, and DOM mutations.
 
 The root JSON object contains four properties: `timestamp` (when the report was produced), `global_summary`, `audit_trail`, and `audit_dictionary`.
 
@@ -1111,7 +1157,7 @@ Each step in the `audit_trail` contains:
 ---
 
 ### The Delta-Diff: `new_findings` VS `resolved_findings`
-The core power of the WICK-AG-Lens CLI is its ability to perform **structural DOM diffing**. When you pass an interaction flag (like `--step "click::button#open-menu"`), the engine doesn't just run a brand-new, isolated scan. It compares the new DOM against the previous state and splits the results into two critical buckets:
+The core power of the WICK CLI is its ability to perform **structural DOM diffing**. When you pass an interaction flag (like `--step "click::button#open-menu"`), the engine doesn't just run a brand-new, isolated scan. It compares the new DOM against the previous state and splits the results into two critical buckets:
 
 #### `new_findings` (Things that broke or appeared)
 This object lists elements that became newly visible or were dynamically injected into the DOM during this step. 
@@ -1121,7 +1167,7 @@ This object lists elements that became newly visible or were dynamically injecte
 #### `resolved_findings` (Things that were fixed or hidden)
 This object lists elements that were present in the previous step but are no longer active, visible, or failing in the current step. 
 * *Example:* If Step 3 clicks `#close-modal`, all the accessibility violations that existed inside that modal will be recorded in `resolved_findings` because closing the modal successfully removed them from the active accessibility tree.
-* *AI Agent Usage:* For AI agents trying to fix code iteratively via the MCP server, seeing violations appear in `resolved_findings` after applying a patch confirms the fix was successful.
+* *AI Agent Usage:* For AI agents trying to fix code iteratively via the WICK MCP server, seeing violations appear in `resolved_findings` after applying a patch confirms the fix was successful.
 
 #### Audit Node Counters
 Inside both the `new_findings` and `resolved_findings` buckets, audits are grouped by Category (e.g., "Images & Media"). Each audit node contains two integer counters to help CI/CD pipelines quickly parse the diff size without iterating through the raw CSS selectors:
@@ -1143,7 +1189,7 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
     -s
   ```
 
-* **Equivalent MCP Tool Calls:**
+* **Equivalent WICK MCP Tool Calls:**
   1. `audit_baseline`:
      ```json
      {
@@ -1425,7 +1471,7 @@ What each step reports (the audits above, every other result is unchanged):
 
 Open `steps-report.json` in the [report viewer](#visual-html-report-viewer) to see these steps, their screenshots and the focus order. Add `?late=1` to the URL and `--wait-for-selector ".recommendations-ready"` to try the SPA-hydration example from [Usage Example 7](#7-single-page-application-spa-hydration--targeted-rules): the widget only mounts after about four seconds.
 
-**Behind a login, with every tool.** The package also ships a tiny sample server (`node samples/server.mjs`) that serves the same `steps-demo.html` publicly and behind a sign-in page. [docs/sample-journeys.md](docs/sample-journeys.md) runs that one journey with **no login and with each login method**, through the **CLI, MCP and agent-browser**, so you can compare them side by side.
+**Behind a login, with every tool.** The package also ships a tiny sample server (`node samples/server.mjs`) that serves the same `steps-demo.html` publicly and behind a sign-in page. [docs/sample-journeys.md](docs/sample-journeys.md) runs that one journey with **no login and with each login method**, through the **CLI, WICK MCP and agent-browser**, so you can compare them side by side.
 
 The same pages are the base of the package's automated tests (see [`tests/README.md`](../tests/README.md) in the repository), which assert the exact findings of every step above.
 
@@ -1448,7 +1494,7 @@ The package ships a self-contained, offline viewer that turns the JSON output in
    ```bash
    npx wick-ag-lens audit "https://example.com" --step "click::#menu" > report.json
    ```
-   For MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation.
+   For WICK MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation.
 2. Open `wick-ag-lens-viewer.html` in any browser (double-click it, or use a `file:///` URL).
 3. Drag `report.json` onto the page, or click **Open JSON file**.
 

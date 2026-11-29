@@ -1,6 +1,6 @@
 ---
 name: wick-ag-lens
-description: Run deterministic, real-time SPA accessibility audits, step-by-step delta diffs, and token-efficient browser workflows using WICK-AG-Lens (MCP/CLI), agent-browser, and Playwright MCP. Use when auditing webpages, testing WCAG compliance, checking focus order, or navigating authenticated user journeys.
+description: Run deterministic, real-time SPA accessibility audits, step-by-step delta diffs, and token-efficient browser workflows using WICK-AG-Lens (CLI/MCP), agent-browser, and Playwright MCP. Use when auditing webpages, testing WCAG compliance, checking focus order, or navigating authenticated user journeys.
 ---
 
 # WICK-AG-Lens & Token-Efficient Browser Orchestration
@@ -20,39 +20,49 @@ Follow this exact routing hierarchy and token-hygiene protocol for all web audit
 
 ---
 
-## 2. Tool Routing Strategy (Choose the Lightest Path)
+## 2. Tool Routing Strategy (Choose the Cheapest Route That Works)
 
-**How to choose.** Check what you have, in this order, and take the first match:
-1. **`wick-ag-lens:*` MCP tools are available, and the URL and selectors are known** (or can be read with one baseline audit): **Tier 1**.
-2. **A terminal (bash) is available, and the page or its login is unknown to you** (you must explore it first): **Tier 2**. Scout and log in with `agent-browser`, save the session, then audit with the `wick-ag-lens:*` MCP tools if they are available, or with the **CLI Fallback** below if they are not.
-3. **No terminal, but Playwright MCP and the `wick-ag-lens:*` MCP tools are available**: **Tier 3**.
-4. **Only a terminal, with the selectors known**: skip scouting and use the **CLI Fallback** directly.
+**The tiers.**
+- **Tier 1: selectors known.** You already know the URL, the login and the selectors (or can read them with one baseline audit), so there is nothing to scout. Audit with the WICK CLI (`wick-ag-lens audit`, one shell command) or, when there is no terminal, with the WICK MCP tools (the `wick-ag-lens:*` tools, this package's own MCP server; Playwright MCP is a different, browser-only server).
+- **Tier 2: page or login unknown, terminal available.** Scout the page and log in first, with `agent-browser` (or Playwright MCP if that is what you have), then audit with the CLI. Use the WICK MCP tools for the audit only when you must read each step's findings before choosing the next action.
+- **Tier 3: no terminal.** Scout with Playwright MCP and audit with the WICK MCP tools (`wick-ag-lens:*`). It is the most expensive route: use it only when there is no shell.
+
+**How to choose.** Check what you have, in this order, and take the first match. The order follows the cost in tokens and the effort to set up. The multiples are rough estimates of what the same journey costs, with Tier 2 (`agent-browser` + CLI) as 1× (see the table in `cli/README.md`):
+1. **A terminal is available, and the selectors are known: Tier 1 with the CLI** (about 0.6×). Only the `wick-ag-lens` package is needed.
+2. **A terminal is available, and the page or its login is unknown to you** (you must explore it first): **Tier 2 with the CLI**. Scout with `agent-browser` (1×). If `agent-browser` is missing but Playwright MCP is available, scout with Playwright MCP (about 1.4×).
+3. **No terminal, the WICK MCP tools (`wick-ag-lens:*`) are available, and the selectors are known: Tier 1 with the WICK MCP tools** (about 1.7×).
+4. **No terminal, but Playwright MCP and the WICK MCP tools (`wick-ag-lens:*`) are available: Tier 3** (about 2.5×).
 5. **None of these**: tell the user which tool is missing; do not guess selectors.
 
-State the tier you chose and why, in one line, before you start.
+Do not choose the WICK MCP tools just because they are installed. Every WICK MCP reply stays in context (about 100K tokens or more on a long journey), while the CLI writes the report to a file. With a terminal, audit with the WICK MCP tools (Tier 2 with the WICK MCP tools, about 2.1×) only when you need each step's findings in order to decide the next action.
 
-### Tier 1: Direct WICK-AG-Lens MCP (Fastest — Known URLs & Selectors)
-Use this first whenever the target URL and CSS selectors (including login forms) are known:
+State the tier you chose, whether you audit with the CLI or the WICK MCP tools, and why, in one line, before you start.
+
+### Tier 1: Selectors Known (Nothing to Scout)
+Use this whenever the target URL and CSS selectors (including login forms) are known.
+- **With a terminal (the default): use the CLI route below.** Write one command with every `--step`, and keep the report in a file.
+- **With no terminal: use the WICK MCP tools:**
 1. Call `wick-ag-lens:audit_baseline` with `url`, `includeScreenshot: false`, `wcagVersions: ["2.0", "2.1"]` and `wcagLevels: ["A", "AA"]`.
    - For protected pages, pass `loginUrl` + `authSteps` (`[{ action, target, value }]`), `user`/`pass`, `authScript`, or an existing `authState` JSON path directly into `audit_baseline`. To log in only once, add `saveAuthState: "<file>"` to that first call (it needs a login method) and pass the file as `authState` in later calls instead of the credentials; the reply's `auth_state.saved` confirms the write.
 2. Chain `wick-ag-lens:interact_and_diff` (`click`, `fill`, `select`, `press`, `hover`, `wait`) to step through the SPA and inspect only `new_findings` and `resolved_findings` per step.
 3. **Keep the report as a file, for free:** after the last step call `wick-ag-lens:get_audit_trail` with `outputFile: "./wick-report.json"`. The server writes the whole report itself and replies with a short confirmation and `global_summary`, so it costs almost no tokens. Never retype the report, and avoid calling `get_audit_trail` without `outputFile` unless you need the whole trail in context: on a long journey that is about 100K tokens or more.
 
-### Tier 2: `agent-browser` CLI + WICK-AG-Lens (Best for Unknown SPAs & Complex Auth)
+### Tier 2: Scout First, Then Audit (Best for Unknown SPAs & Complex Auth)
 When bash/terminal access is available and selectors are unknown or require dynamic exploration:
-1. **Scout & Authenticate with `agent-browser`:** Use `agent-browser` CLI commands (`open`, `snapshot -i`, `click @e1`, `fill @e2 "..."`), `agent-browser auth login <profile>`, or `agent-browser --auto-connect` to navigate and authenticate using compact `@e` accessibility-tree references (fewer tokens than Playwright MCP: about 35% fewer, or Playwright MCP about 53% more, in our benchmark of the two browsing tools alone, without this skill, on a 15-step journey; it varies with page size and task length).
+1. **Scout & Authenticate with `agent-browser`** (if it is not installed but Playwright MCP is, scout with Playwright MCP instead: sign in, export the session with `browser_storage_state(filename: "./auth-state.json")`, which needs `--caps=storage`, and use that file below; it costs about 53% more tokens for the browsing part): Use `agent-browser` CLI commands (`open`, `snapshot -i`, `click @e1`, `fill @e2 "..."`), `agent-browser auth login <profile>`, or `agent-browser --auto-connect` to navigate and authenticate using compact `@e` accessibility-tree references (fewer tokens than Playwright MCP: about 35% fewer, or Playwright MCP about 53% more, in our benchmark of the two browsing tools alone, without this skill, on a 15-step journey; it varies with page size and task length).
 2. **Hand Off to WICK-AG-Lens:**
-   - Export session state via `agent-browser state save ./auth-state.json`, then call `wick-ag-lens:audit_baseline` with `authState: "./auth-state.json"` (or CLI `-a ./auth-state.json`) to run the deep deterministic DOM audit.
-   - *Blind-Spot Fallback:* If `agent-browser` cannot see an interactive element because it lacks ARIA roles/labels, run `wick-ag-lens:audit_baseline` on that URL to extract the raw `selector` and `htmlSnippet` of the unlabeled element.
+   - Export session state via `agent-browser state save ./auth-state.json`, then run the **CLI route** below with `-a ./auth-state.json` to run the deep deterministic DOM audit. The report goes to a file, not into context.
+   - Only if you need each step's findings before choosing the next action, call `wick-ag-lens:audit_baseline` with `authState: "./auth-state.json"` instead (the WICK MCP tools; every reply then stays in context).
+   - *Blind-Spot Fallback:* If `agent-browser` cannot see an interactive element because it lacks ARIA roles/labels, run one baseline audit on that URL (the CLI with no `--step`, or `wick-ag-lens:audit_baseline`) to extract the raw `selector` and `htmlSnippet` of the unlabeled element.
 
-### Tier 3: Playwright MCP + WICK-AG-Lens MCP (Fallback When No Bash Access Exists)
+### Tier 3: Playwright MCP + WICK MCP (Fallback When No Bash Access Exists)
 Use only in sandboxed environments without terminal access (e.g., Claude Desktop) when dynamic page discovery is needed before auditing:
 1. Use Playwright MCP (`--caps=core,storage`) minimally to navigate or extract selectors.
 2. If the page needs a login, sign in with Playwright MCP, then export the session with `browser_storage_state(filename: "state.json")` (needs `--caps=storage`) and pass it to `wick-ag-lens:audit_baseline` as `authState: "state.json"`.
 3. Immediately hand off to `wick-ag-lens:audit_baseline` and `wick-ag-lens:interact_and_diff` for all accessibility assertions and delta tracking.
 
-### CLI Fallback (When MCP Is Not Configured)
-If MCP tools are unavailable, execute the CLI via bash and write output to a temporary JSON file so stdout stays clean:
+### The CLI Route (the Default Whenever a Terminal Exists)
+Execute the CLI via bash and write the output to a JSON file, so stdout stays clean and the report stays out of context:
 ```bash
 npx wick-ag-lens audit "<URL>" \
   --wcag-version "2.0,2.1" --wcag-level "A,AA" \
@@ -62,7 +72,7 @@ npx wick-ag-lens audit "<URL>" \
   --auth-step "click::#btn-login" \
   --step "click::<SELECTOR>" > ./wick-report.json
 ```
-- **Logged-in session from Tier 2:** replace the `--login-url` and `--auth-step` lines with `-a ./auth-state.json` (saved by `agent-browser state save ./auth-state.json`).
+- **Logged-in session from Tier 2:** replace the `--login-url` and `--auth-step` lines with `-a ./auth-state.json` (saved by `agent-browser state save ./auth-state.json`, or exported by Playwright MCP's `browser_storage_state`).
 - **Keep files inside the project folder.** Under Git Bash on Windows, `/tmp` in a shell command and in Node can be different folders; use `./` paths, or the path that `agent-browser state save` prints.
 - **Steps:** `--step` takes any Playwright selector (`#id`, `text=Brand`, `button:has-text("Brand")`). For `select`, the value can be the option's visible text. If a step fails (for example a timeout because an earlier step already closed the dialog), the CLI prints an error and writes **no JSON**, so earlier steps are lost: scout the page first (`agent-browser snapshot -i`) and add only steps that apply at that point.
 - **`@e` refs are not selectors.** Refs such as `@e12` exist only inside the `agent-browser` session and cannot be used in `--step`. Turn each snapshot line into a Playwright selector from its role and name: `textbox "Email"` becomes `role=textbox[name="Email"]`, `button "Sign in"` becomes `role=button[name="Sign in"]`, or use `text=Sign in`.
