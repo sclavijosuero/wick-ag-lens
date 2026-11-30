@@ -26,7 +26,7 @@ The audits are the same everywhere: `--audits "v-missing-alt,v-empty-buttons"`. 
 
 **CLI**
 ```bash
-node index.js audit "https://app.example.com/account" \
+npx wick-ag-lens audit "https://app.example.com/account" \
   --login-url "https://app.example.com/login" -u "jdoe" -p "$APP_PASSWORD" \
   --audits "v-missing-alt,v-empty-buttons" \
   --step "click::#open-settings"
@@ -50,7 +50,7 @@ The shorthand fills the first text/email input, the password input, and presses 
 
 **CLI: three fields (company, user, password)**
 ```bash
-node index.js audit "https://app.example.com/account" \
+npx wick-ag-lens audit "https://app.example.com/account" \
   --login-url "https://app.example.com/login" \
   --auth-step "fill::#company::Northwind" \
   --auth-step "fill::#user::jdoe" \
@@ -74,7 +74,7 @@ node index.js audit "https://app.example.com/account" \
 
 **CLI: single sign-on.** Point `--login-url` at the **protected page itself**, so the browser is redirected to the identity provider exactly as a user's would be. The steps then run on the provider's pages (user name first, password after it appears) and end back on your application:
 ```bash
-node index.js audit "https://app.example.com/account" \
+npx wick-ag-lens audit "https://app.example.com/account" \
   --login-url "https://app.example.com/account" \
   --auth-step "fill::#idp-user::jdoe" \
   --auth-step "click::#idp-next" \
@@ -106,7 +106,7 @@ export default async function login(page) {
 
 **CLI**
 ```bash
-node index.js audit "https://app.example.com/account" \
+npx wick-ag-lens audit "https://app.example.com/account" \
   --auth-script ./login.mjs \
   --audits "v-missing-alt,v-empty-buttons" \
   --step "click::#open-settings"
@@ -125,7 +125,7 @@ A path that does not exist is reported as a tool error before anything runs.
 
 For CAPTCHA or MFA. A visible browser opens for 30 seconds; sign in by hand, and the session is written to the file given with `-a`:
 ```bash
-node index.js audit "https://app.example.com/account" --interactive -a account-state.json
+npx wick-ag-lens audit "https://app.example.com/account" --interactive -a account-state.json
 ```
 This step is manual by nature, so it is not part of the automated suite. Its output is a state file, used exactly like method 5.
 
@@ -151,12 +151,12 @@ await context.storageState({ path: 'account-state.json' });
 ```
 ```bash
 # or let wick-ag-lens save the session of any of the methods above
-node index.js audit "https://app.example.com/account" --login-url ... -u ... -p ... -a account-state.json
+npx wick-ag-lens audit "https://app.example.com/account" --login-url ... -u ... -p ... -a account-state.json
 ```
 
 **CLI**
 ```bash
-node index.js audit "https://app.example.com/account" \
+npx wick-ag-lens audit "https://app.example.com/account" \
   -a account-state.json \
   --audits "v-missing-alt,v-empty-buttons" \
   --step "click::#open-settings"

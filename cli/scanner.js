@@ -129,8 +129,20 @@ export class WICKScanner {
         console.log('[Auth] Custom login script complete.');
     }
 
+    // Where the audit engine files are. Installed from npm, build.js has put them in a core/ folder next to this file.
+    // In a repository checkout, fall back to the root /core. Fails loudly instead of letting every frame fail quietly,
+    // which would produce a report that says "no issues" on every page.
+    resolveCorePath() {
+        const candidates = [path.resolve(__dirname, 'core'), path.resolve(__dirname, '../core')];
+        const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'a11y-config.js')) && fs.existsSync(path.join(dir, 'shared-utils.js')));
+        if (!found) {
+            throw new Error(`WICK-AG-Lens engine files (core/a11y-config.js, core/shared-utils.js) not found. Looked in: ${candidates.join(' and ')}. In a repository checkout run "node build.js"; if you installed the package, reinstall it.`);
+        }
+        return found;
+    }
+
     async injectCore(frameOrPage) {
-        const corePath = path.resolve(__dirname, '../core');
+        const corePath = this.resolveCorePath();
         await frameOrPage.addScriptTag({ content: fs.readFileSync(path.join(corePath, 'shared-utils.js'), 'utf-8') });
         await frameOrPage.addScriptTag({ content: fs.readFileSync(path.join(corePath, 'a11y-config.js'), 'utf-8') });
         await frameOrPage.addScriptTag({ content: fs.readFileSync(path.resolve(__dirname, './cli-adapter.js'), 'utf-8') });
@@ -144,6 +156,8 @@ export class WICKScanner {
         const wcagVersions = filters.wcagVersions || [];
         const wcagLevels = filters.wcagLevels || [];
         
+        this.resolveCorePath();   // throws a clear error if the engine files are missing (see resolveCorePath)
+
         // Inject everywhere first, so every frame can already receive the iframe numbering its parent posts while running
         const injected = [];
         for (const frame of frames) {

@@ -19,10 +19,10 @@ press::active::Escape      closes the panel                 - the button and the
 
 ## 1. Start the sample server (only needed for the login examples)
 
-The page also opens straight from disk, with no server: `node index.js audit "file:///.../samples/steps-demo.html" ...`. To try **logins**, start the server that ships next to it (from the package folder):
+The page also opens straight from disk, with no server: `npx wick-ag-lens audit "file:///.../samples/steps-demo.html" ...`. To try **logins**, start the server that ships next to it. The paths below assume the package is installed in your project (it lives in `node_modules/wick-ag-lens`); in a clone of the repository use `cli/samples/...` instead:
 
 ```bash
-node samples/server.mjs        # http://127.0.0.1:4300  (SAMPLES_PORT=... to change it)
+node node_modules/wick-ag-lens/samples/server.mjs        # http://127.0.0.1:4300  (SAMPLES_PORT=... to change it)
 ```
 
 | URL | What it is |
@@ -47,7 +47,7 @@ STEPS='--step click::#open-panel --step fill::#email::not-an-email --step fill::
 
 **CLI**
 ```bash
-node index.js audit "$PUBLIC" $AUDITS $STEPS -s
+npx wick-ag-lens audit "$PUBLIC" $AUDITS $STEPS -s
 ```
 **MCP**: `audit_baseline` then one `interact_and_diff` per step (the session stays open between calls)
 ```jsonc
@@ -66,7 +66,7 @@ agent-browser close
 
 | | |
 | :-- | :-- |
-| **CLI** | `node index.js audit "$PROTECTED" --login-url "http://127.0.0.1:4300/login.html" -u jdoe -p 'Admin+123' $AUDITS $STEPS -s` |
+| **CLI** | `npx wick-ag-lens audit "$PROTECTED" --login-url "http://127.0.0.1:4300/login.html" -u jdoe -p 'Admin+123' $AUDITS $STEPS -s` |
 | **MCP** | `audit_baseline` with `"url": "$PROTECTED", "loginUrl": ".../login.html", "user": "jdoe", "pass": "Admin+123"`, then the same `interact_and_diff` calls |
 | **agent-browser** | Not a login of its own: agent-browser hands a *session* over, see method 5. |
 
@@ -74,7 +74,7 @@ agent-browser close
 
 | | |
 | :-- | :-- |
-| **CLI** | `node index.js audit "$PROTECTED" --login-url ".../login.html" --auth-step "fill::#user::jdoe" --auth-step "fill::#password::Admin+123" --auth-step "click::#login" $AUDITS $STEPS -s` |
+| **CLI** | `npx wick-ag-lens audit "$PROTECTED" --login-url ".../login.html" --auth-step "fill::#user::jdoe" --auth-step "fill::#password::Admin+123" --auth-step "click::#login" $AUDITS $STEPS -s` |
 | **MCP** | `audit_baseline` with `"authSteps": [ {"action":"fill","target":"#user","value":"jdoe"}, {"action":"fill","target":"#password","value":"Admin+123"}, {"action":"click","target":"#login"} ]` plus `"loginUrl"` |
 | **agent-browser** | See method 5. |
 
@@ -84,7 +84,7 @@ The module `samples/login-script.mjs` logs in with the Playwright `page` it rece
 
 | | |
 | :-- | :-- |
-| **CLI** | `node index.js audit "$PROTECTED" --auth-script ./samples/login-script.mjs $AUDITS $STEPS -s` |
+| **CLI** | `npx wick-ag-lens audit "$PROTECTED" --auth-script ./node_modules/wick-ag-lens/samples/login-script.mjs $AUDITS $STEPS -s` |
 | **MCP** | `audit_baseline` with `"authScript": "/absolute/path/to/samples/login-script.mjs"` |
 | **agent-browser** | See method 5. |
 
@@ -104,7 +104,7 @@ agent-browser close
 
 | | |
 | :-- | :-- |
-| **CLI** | `node index.js audit "$PROTECTED" -a state.json $AUDITS $STEPS -s` |
+| **CLI** | `npx wick-ag-lens audit "$PROTECTED" -a state.json $AUDITS $STEPS -s` |
 | **MCP** | `audit_baseline` with `"authState": "/absolute/path/state.json"`, then the same `interact_and_diff` calls |
 
 (Method 4, `-i`, needs a person at a visible browser, so it has no automated example; its result is the same `state.json` used here.)

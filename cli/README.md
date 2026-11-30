@@ -35,12 +35,21 @@ It runs the **same 55 heuristic rulesets as the Chrome extension**, across the s
 * **AI Companions:** Any MCP-compatible client (Claude Desktop, Claude Code CLI/VS Code Extension, Cursor, Windsurf, Cline) and Vercel's [`agent-browser`](https://agent-browser.dev/) CLI.
 
 ### Setup
-Navigate to the `cli` directory (or install via npm) and install the dependencies along with the Playwright Chromium binary:
+
+**Use it in your own project** (most users). In your project folder:
+```bash
+npm install --save-dev wick-ag-lens
+npx playwright install chromium
+```
+Then run it from that folder with `npx wick-ag-lens audit <url>`. Every example in this guide uses that form.
+
+**Work on this repository** (contributors). In a clone of the repository:
 ```bash
 cd cli
 npm install
 npx playwright install chromium
 ```
+From a clone, run the commands as `node index.js audit <url>` inside the `cli` folder instead of `npx wick-ag-lens audit <url>`; everything else is the same.
 
 ---
 
@@ -48,9 +57,9 @@ npx playwright install chromium
 
 Run a baseline audit against any public URL:
 ```bash
-node index.js audit https://example.com
+npx wick-ag-lens audit https://example.com
 ```
-*(Or via `npx wick-ag-lens audit https://example.com` when installed from npm).*
+*(From a clone of the repository: `node index.js audit https://example.com`, inside the `cli` folder.)*
 
 ### CLI Options
 
@@ -127,25 +136,25 @@ The `press` action accepts standard **W3C `KeyboardEvent.key`** names (case-sens
 ### 1. WCAG Version & Level Filter: 2.0 & 2.1, Levels A & AA (`--wcag-version`, `--wcag-level`)
 Filters the rule engine to run only rules mapped to WCAG versions `2.0` and `2.1` at conformance levels `A` and `AA` (which together represent standard WCAG 2.1 AA compliance), excluding Level AAA and WCAG 2.2 checks.
 ```bash
-node index.js audit "https://example.com" --wcag-version="2.0,2.1" --wcag-level="A,AA"
+npx wick-ag-lens audit "https://example.com" --wcag-version="2.0,2.1" --wcag-level="A,AA"
 ```
 
 ### 2. Targeted Audit Subset (`--audits`)
 Runs in **bash**, only a specific comma-separated list of rule IDs instead of the full suite—ideal for fast CI smoke checks on high-priority issues like document titles, image alt text, empty links, and unlabeled form inputs.
 ```bash
-node index.js audit "https://example.com" \
+npx wick-ag-lens audit "https://example.com" \
   --audits "v-doc-title,v-missing-alt,v-empty-links,v-unlabeled-inputs"
 ```
 The same command in **PowerShell**, which continues lines with a backtick (`` ` ``) instead of `\`:
 ```powershell
-node index.js audit "https://example.com" `
+npx wick-ag-lens audit "https://example.com" `
   --audits "v-doc-title,v-missing-alt,v-empty-links,v-unlabeled-inputs"
 ```
 
 ### 3. Focus Order Mapping & Dynamic Shift Detection (`i-focus-order`)
 Maps the complete tab-focus sequence of the page on initial load (Step 1), then opens a navigation drawer (Step 2, the `--step` below) and outputs the updated focus sequence in `page_state_maps.focus_order`. The page load is always Step 1 and needs no flag.
 ```bash
-node index.js audit "https://example.com" \
+npx wick-ag-lens audit "https://example.com" \
   --audits "i-focus-order" \
   --step "click::button#open-nav-drawer"
 ```
@@ -153,13 +162,13 @@ node index.js audit "https://example.com" \
 ### 4. Mobile Layout & Responsive Test (iPhone 13 Viewport)
 Emulates a `390x844` mobile viewport to catch responsive reflow issues, mobile menu accessibility flaws, and undersized touch targets.
 ```bash
-node index.js audit "https://www.mywebapp.com/" -w 390 -H 844
+npx wick-ag-lens audit "https://www.mywebapp.com/" -w 390 -H 844
 ```
 
 ### 5. Single Interaction & Delta Diff with Screenshot
 Captures a baseline audit on page load, clicks the navigation menu button, waits for the DOM to settle, and logs only the newly introduced or resolved findings along with Base64 screenshots at each step.
 ```bash
-node index.js audit "https://example.com" \
+npx wick-ag-lens audit "https://example.com" \
   --step "click::button#open-navigation-menu" \
   -s
 ```
@@ -167,7 +176,7 @@ node index.js audit "https://example.com" \
 ### 6. Multi-Step Navigation & Theme Toggle Sequence
 Executes a sequence of UI interactions—opening a menu, navigating to settings, and toggling dark mode—producing an isolated step-by-step accessibility diff (such as new color-contrast violations in dark mode). The `-s` flag saves a screenshot at every step, the page load included (4 here), for the [report viewer](#visual-html-report-viewer).
 ```bash
-node index.js audit "https://example.com" \
+npx wick-ag-lens audit "https://example.com" \
   --step "click::button#open-menu" \
   --step "click::a#settings-link" \
   --step "click::button#toggle-dark-mode" \
@@ -177,7 +186,7 @@ node index.js audit "https://example.com" \
 ### 7. Single-Page Application (SPA) Hydration & Targeted Rules
 A dashboard that builds itself after the page loads would be audited half-built. This waits for it **before the baseline**, then audits only the rules you care about.
 ```bash
-node index.js audit "https://example.com/analytics" \
+npx wick-ag-lens audit "https://example.com/analytics" \
   --wait-for-selector ".dashboard-chart-ready" \
   --wait-ms 1500 \
   --audits "v-heading-errors,v-unlabeled-inputs,i-accessible-name"
@@ -193,7 +202,7 @@ The report has **one** entry (step 1): both waits happen before it and add no en
 ### 8. Keyboard Focus Trap & Modal Escape Testing
 Opens a modal dialog, presses `Tab` twice on the element that has focus (`active`), then presses `Escape`, and records what the audits see after every action. The command only performs the keystrokes.
 ```bash
-node index.js audit "https://example.com/settings" \
+npx wick-ag-lens audit "https://example.com/settings" \
   --step "click::#open-profile-modal" \
   --step "press::active::Tab" \
   --step "press::active::Tab" \
@@ -203,7 +212,7 @@ node index.js audit "https://example.com/settings" \
 ### 9. Form Validation, Dropdown Selection & Hover States
 Audits the accessibility of a form as it changes. It selects a country in a dropdown, enters an invalid zip code, submits the form, waits for the validation error banner to appear, and hovers over the help badge to show its tooltip. The audits run after every action, so the report shows which findings each state introduces (for example the error messages and the tooltip) and which ones it resolves.
 ```bash
-node index.js audit "https://example.com/checkout" \
+npx wick-ag-lens audit "https://example.com/checkout" \
   --step "select::select#country::US" \
   --step "fill::input#zip-code::000" \
   --step "click::button#submit-order" \
@@ -214,7 +223,7 @@ node index.js audit "https://example.com/checkout" \
 ### 10. Standard 2-Field Login Shorthand
 Authenticates through a standard username/password login page before navigating to the protected target URL and running the baseline audit.
 ```bash
-node index.js audit "https://example.com/account" \
+npx wick-ag-lens audit "https://example.com/account" \
   --login-url "https://example.com/login" \
   -u "jdoe@example.com" \
   -p "SuperSecret123"
@@ -229,7 +238,7 @@ node index.js audit "https://example.com/account" \
 ### 11. Enterprise Multi-Field Auth + Post-Login SPA Workflow
 Logs into a 3-field corporate portal using `--auth-step`, then uses `--step` to navigate SPA menus, filter a data grid, submit via keyboard, and capture screenshots. Only the seven audits in `--audits` run, and of those, only the ones mapped to WCAG 2.0/2.1 Level A & AA (both filters apply together).
 ```bash
-node cli/index.js audit "https://abi-testing-dojo-demo.azurewebsites.net/" \
+npx wick-ag-lens audit "https://abi-testing-dojo-demo.azurewebsites.net/" \
   --audits="v-heading-errors,i-touch-targets,v-unlabeled-inputs,i-focus-order,v-placeholder-label,v-label-in-name,i-accessible-name" \
   --wcag-version "2.0,2.1" \
   --wcag-level "A,AA" \
@@ -249,26 +258,26 @@ node cli/index.js audit "https://abi-testing-dojo-demo.azurewebsites.net/" \
 Logs in headlessly on the first run and saves the session; every later run reuses it without a login. See [Log In Once, Save the Session, Reuse It](#log-in-once-save-the-session-reuse-it-headless).
 ```bash
 # First run: log in and save
-node index.js audit "https://example.com/portal" --login-url "https://example.com/login" -u "jdoe@example.com" -p "$PASS" -a auth-state.json
+npx wick-ag-lens audit "https://example.com/portal" --login-url "https://example.com/login" -u "jdoe@example.com" -p "$PASS" -a auth-state.json
 # Next runs: just reuse
-node index.js audit "https://example.com/portal/reports" -a auth-state.json
+npx wick-ag-lens audit "https://example.com/portal/reports" -a auth-state.json
 ```
 
 ### 13. Manual MFA / Cookie Banner Capture & Headless Session Reuse
 Opens a visible browser window for 30 seconds (`-i`), so you can manually clear cookie banners or complete Multi-Factor Authentication (MFA), saves the authenticated cookies/storage to `auth-state.json`, and reuses that session in subsequent headless CI runs.
 ```bash
 # Step A: Interactive capture (run once locally)
-node index.js audit "https://example.com/portal" -i -a auth-state.json
+npx wick-ag-lens audit "https://example.com/portal" -i -a auth-state.json
 
 # Step B: Headless CI audit reusing the saved session
-node index.js audit "https://example.com/portal" -a auth-state.json --wcag-level="A,AA"
+npx wick-ag-lens audit "https://example.com/portal" -a auth-state.json --wcag-level="A,AA"
 ```
 
 ### 14. Custom JavaScript Authentication Module
 Delegates complex SSO, OAuth, or multi-page redirect logins to a custom Playwright script (`async (page) => { ... }`) before running the audit.
 ```bash
 TEST_USER="jdoe@example.com" TEST_PASS="$APP_PASSWORD" \
-node index.js audit "https://example.com/workspace" \
+npx wick-ag-lens audit "https://example.com/workspace" \
   --auth-script "./scripts/sso-login.mjs" \
   --step "click::button#new-project"
 ```
@@ -304,7 +313,7 @@ Use `-u` and `-p` alongside `--login-url` (or `loginUrl`, `user`, and `pass` in 
   3. **Submit:** `button[type="submit"], input[type="submit"]`
 
 ```bash
-node index.js audit "https://example.com/account" \
+npx wick-ag-lens audit "https://example.com/account" \
   --login-url "https://example.com/login" \
   -u "jdoe@example.com" \
   -p "SuperSecret123"
@@ -317,7 +326,7 @@ You can chain multiple `--auth-step` flags using the `action::selector::value` f
 
 *Example (Multi-Field Form - Username, Password, and Company):*
 ```bash
-node index.js audit https://app.com/dashboard \
+npx wick-ag-lens audit https://app.com/dashboard \
   --login-url https://app.com/login \
   --auth-step "fill::input[name='company']::MyCompany" \
   --auth-step "fill::input[name='username']::admin" \
@@ -327,7 +336,7 @@ node index.js audit https://app.com/dashboard \
 
 *Example (Multi-Page SSO - Wait for password field to appear):*
 ```bash
-node index.js audit https://app.com/dashboard \
+npx wick-ag-lens audit https://app.com/dashboard \
   --login-url https://app.com/login \
   --auth-step "fill::#email-input::admin@company.com" \
   --auth-step "click::#next-btn" \
@@ -342,7 +351,7 @@ For complex enterprise authentication flows—such as multi-page SSO redirects (
 * **CLI Command:**
 ```bash
 TEST_USER="jdoe@contoso.com" TEST_PASS="Admin+123" \
-node index.js audit "https://app.contoso.com/dashboard" \
+npx wick-ag-lens audit "https://app.contoso.com/dashboard" \
   --auth-script "./scripts/sso-login.mjs" \
   --step "click::button#open-reports"
 ```
@@ -404,7 +413,7 @@ Because `agent-browser` and Playwright share the standard `storageState` JSON fo
   agent-browser state save auth-state.json
 
   # Hand off session state to WICK-AG-Lens
-  node index.js audit "https://app.example.com/dashboard" -a auth-state.json
+  npx wick-ag-lens audit "https://app.example.com/dashboard" -a auth-state.json
   ```
   * **How the `@e` snapshots work:** `agent-browser snapshot -i` prints the interactive elements of the page as short text lines, each with a numbered reference (`@e2`, `@e3`, ...). The numbers are **not fixed**: they depend on the page. The AI agent reads each line's role and label (`textbox "User"`, `button "Sign in"`) to decide which reference is the user field, the password field or the button, so no CSS selectors are needed and the short text costs far fewer tokens than the full DOM. References describe the page at the moment of the snapshot, so after the page changes (a navigation, a new step in the login), take a new `snapshot -i` before using them again.
 
@@ -420,7 +429,7 @@ Because `agent-browser` and Playwright share the standard `storageState` JSON fo
   # Part 2 (every time you need a session): log in with the saved profile, export the session, audit with it
   agent-browser auth login my-app
   agent-browser state save auth-state.json
-  node index.js audit "https://app.example.com/dashboard" -a auth-state.json
+  npx wick-ag-lens audit "https://app.example.com/dashboard" -a auth-state.json
   ```
   * **Part 1:** `--password-stdin` makes `agent-browser` read the password from the piped input instead of a `--password` flag, so it stays out of the command line. The login is stored encrypted under the name `my-app`. You do this once.
   * **Part 2:** `auth login my-app` signs in with the saved login, `state save` writes the session to a file, and `-a` gives that file to WICK-AG-Lens, which never sees the password.
@@ -449,7 +458,7 @@ Because `agent-browser` and Playwright share the standard `storageState` JSON fo
   4. **Audit with the file.** WICK-AG-Lens opens its **own** browser and loads the file (`-a`), so it does not touch your Chrome window.
   ```bash
   agent-browser --auto-connect state save auth-state.json
-  node index.js audit "https://app.example.com/dashboard" -a auth-state.json
+  npx wick-ag-lens audit "https://app.example.com/dashboard" -a auth-state.json
   ```
   More about attaching to a running Chrome: [agent-browser CDP mode](https://agent-browser.dev/cdp-mode).
   > **Security:** `--remote-debugging-port` lets any program on your machine control that Chrome and read its cookies. Use it only on a machine you trust, and close that Chrome when you finish. `sessionStorage` is not saved (see [What the handoff covers](#what-the-handoff-covers-and-what-it-does-not)).
@@ -506,7 +515,7 @@ Logging in on every run is slow, and some logins cannot be repeated at all (rate
 **CLI**
 ```bash
 # Run 1: log in (any method: -u/-p, --auth-step pipeline or --auth-script) and save the session
-node index.js audit "https://app.example.com/dashboard" \
+npx wick-ag-lens audit "https://app.example.com/dashboard" \
   --login-url "https://app.example.com/login" \
   --auth-step "fill::#company::Northwind" \
   --auth-step "fill::#user::jdoe" \
@@ -516,7 +525,7 @@ node index.js audit "https://app.example.com/dashboard" \
 # [Auth] Saved session state to /path/auth/app-state.json (3 cookies, 1 origins with localStorage).
 
 # Run 2, 3, 4...: no credentials, no login steps. Just reuse the saved session
-node index.js audit "https://app.example.com/reports" -a ./auth/app-state.json
+npx wick-ag-lens audit "https://app.example.com/reports" -a ./auth/app-state.json
 ```
 
 **WICK MCP** (`audit_baseline` arguments)
@@ -568,7 +577,7 @@ With SSO, the app does not show a login form itself. It sends the browser to an 
 5. **Audit as usual.** The positional URL is the page you want audited.
 
 ```bash
-node cli/index.js audit "https://app.example.com/dashboard" \
+npx wick-ag-lens audit "https://app.example.com/dashboard" \
   --audits "v-missing-alt,v-empty-buttons" \
   --login-url "https://app.example.com/dashboard" \
   --auth-step "fill::#username::$SSO_USER" \
@@ -643,7 +652,7 @@ const SIGN_IN = [
 
 
 /*
- * Runs `node index.js audit <args>` and returns its audit_trail
+ * Runs `wick-ag-lens audit <args>` and returns its audit_trail
  * (the list of steps; step 1 is the baseline).
  */
 async function audit(args) {
@@ -718,7 +727,7 @@ WICK CLI solves this using a **Two-Step State Injection Workflow**. By capturing
 Use the `-i` (interactive) flag to launch a visible browser, and the `-a` (auth-state) flag to specify where to save the session data.
 
 ```bash
-node index.js audit "https://www.mywebsite.com/main.html" --audits="i-focus-order" -i -a "mywebsite-state.json"
+npx wick-ag-lens audit "https://www.mywebsite.com/main.html" --audits="i-focus-order" -i -a "mywebsite-state.json"
 ```
 
 1. A Chromium window will open and wait for 30 seconds.
@@ -730,7 +739,7 @@ node index.js audit "https://www.mywebsite.com/main.html" --audits="i-focus-orde
 For all future runs (or in your CI/CD pipeline), drop the `-i` flag but keep the `-a` flag pointing to your saved state file.
 
 ```bash
-node index.js audit "https://www.mywebsite.com/main.html" --audits="i-focus-order" -a "mywebsite-state.json"
+npx wick-ag-lens audit "https://www.mywebsite.com/main.html" --audits="i-focus-order" -a "mywebsite-state.json"
 ```
 
 **What happens under the hood:**
@@ -755,7 +764,7 @@ Complex Single Page Applications (SPAs) may momentarily display a skeleton scree
 
 *Example (Waiting for SPA Hydration):*
 ```bash
-node index.js audit https://www.example.com/ --wait-ms 3000 -a "example-state.json"
+npx wick-ag-lens audit https://www.example.com/ --wait-ms 3000 -a "example-state.json"
 ```
 
 ---
@@ -770,7 +779,7 @@ Three different things are called "MCP" in this guide. They do different jobs:
 
 | Name used here | What it is | Its tools | What it does |
 | :-- | :-- | :-- | :-- |
-| **WICK MCP** | This package's own MCP server (`wick-ag-lens`), started with `node cli/mcp-server.js` or `npx -y --package=wick-ag-lens wick-mcp`. In the agent's tool list its tools appear as `wick-ag-lens:*` | `audit_baseline`, `interact_and_diff`, `get_audit_trail` | Runs the accessibility audits. It is the same audit engine as the CLI |
+| **WICK MCP** | This package's own MCP server (`wick-ag-lens`), started with `npx -y --package=wick-ag-lens wick-mcp` (or `node cli/mcp-server.js` from a clone of the repository). In the agent's tool list its tools appear as `wick-ag-lens:*` | `audit_baseline`, `interact_and_diff`, `get_audit_trail` | Runs the accessibility audits. It is the same audit engine as the CLI |
 | **Playwright MCP** | A separate, general-purpose browser server (`@playwright/mcp`), not part of this package | `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_storage_state`... | Only drives a browser (scouting the page, logging in). It runs no WICK-AG-Lens audits |
 | **MCP SDK client** | The official library (`@modelcontextprotocol/sdk`) that code uses to call any MCP server | None. It is not a server | Appears only in the test example below, where it calls the WICK MCP server |
 
@@ -836,6 +845,10 @@ This is how the package's own test suite calls the server (see [`tests/regressio
 import { test, expect } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createRequire } from 'node:module';
+
+// Where the installed package keeps its MCP server
+const MCP_SERVER = createRequire(import.meta.url).resolve('wick-ag-lens/mcp-server.js');
 
 // Call a tool and parse the JSON text it returns
 async function call(client, name, args) {
@@ -847,7 +860,7 @@ async function call(client, name, args) {
 test('baseline -> interact_and_diff -> get_audit_trail', async () => {
   const client = new Client({ name: 'my-tests', version: '1.0.0' });
   await client.connect(new StdioClientTransport({
-    command: 'node', args: ['/absolute/path/to/wick-ag-lens/cli/mcp-server.js'],
+    command: 'node', args: [MCP_SERVER],
   }));
 
   try {
@@ -887,29 +900,31 @@ If you hook this up to an AI agent that has access to WICK-AG-Lens MCP tools, th
    Under the hood, WICK-AG-Lens clicks that exact button, waits for the DOM to settle (removing the banner and restoring the page structure), and generates the new accessibility delta snapshot automatically.
 
 ### Running & Testing the WICK MCP Server
-To test the server locally using the Anthropic MCP Inspector:
+To test the server using the Anthropic MCP Inspector:
 ```bash
-cd cli
-npx @modelcontextprotocol/inspector node mcp-server.js
+npx @modelcontextprotocol/inspector npx -y --package=wick-ag-lens wick-mcp
 ```
+From a clone of the repository: `cd cli`, then `npx @modelcontextprotocol/inspector node mcp-server.js`.
 
 To use the server from an AI client, add this entry to the client's `mcpServers` configuration:
 ```json
 {
   "mcpServers": {
     "wick-ag-lens": {
-      "command": "node",
-      "args": ["/absolute/path/to/wick-ag-lens/cli/mcp-server.js"]
+      "command": "npx",
+      "args": ["-y", "--package=wick-ag-lens", "wick-mcp"]
     }
   }
 }
 ```
-Use the **absolute** path of `cli/mcp-server.js` in your copy of the repository. On Windows write it with forward slashes (`C:/Users/you/wick-ag-lens/cli/mcp-server.js`) or doubled backslashes. If you installed the package from npm instead, use this entry, which needs no path: `"command": "npx", "args": ["-y", "--package=wick-ag-lens", "wick-mcp"]`.
+This entry needs no path: `npx` fetches the package from npm the first time. If the client cannot start `npx` directly on Windows, use `"command": "cmd", "args": ["/c", "npx", "-y", "--package=wick-ag-lens", "wick-mcp"]`.
+
+**Working from a clone of the repository instead?** Point `node` at the **absolute** path of `cli/mcp-server.js`: `"command": "node", "args": ["/absolute/path/to/wick-ag-lens/cli/mcp-server.js"]`. On Windows write it with forward slashes (`C:/Users/you/wick-ag-lens/cli/mcp-server.js`) or doubled backslashes.
 
 Where the entry goes depends on the client:
 
 * **Claude Desktop:** `claude_desktop_config.json`, in `%APPDATA%\Claude\` on Windows or `~/Library/Application Support/Claude/` on macOS. In the app, **Settings → Developer → Edit Config** opens the file's folder. Create the file if it does not exist, and **restart Claude Desktop** after saving.
-* **Claude Code:** `.mcp.json` in your project's root folder (create it), or run `claude mcp add wick-ag-lens -- node /absolute/path/to/wick-ag-lens/cli/mcp-server.js`. `.mcp.json` is meant to be committed so the whole team gets the server; Claude Code asks for approval the first time it sees it.
+* **Claude Code:** `.mcp.json` in your project's root folder (create it), or run `claude mcp add wick-ag-lens -- npx -y --package=wick-ag-lens wick-mcp`. `.mcp.json` is meant to be committed so the whole team gets the server; Claude Code asks for approval the first time it sees it.
 * **Cursor:** `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for all projects. Same `mcpServers` block.
 
 Other MCP clients (Windsurf, Cline, ...) use the same `mcpServers` block in their own settings file; check the client's documentation for its location. After restarting the client, the tools `audit_baseline`, `interact_and_diff` and `get_audit_trail` should appear in its list of MCP tools.
@@ -946,7 +961,7 @@ agent-browser wait --url "**/dashboard"
 agent-browser state save auth-state.json
 
 # 3. Hand off session state to WICK CLI (or pass authState to WICK MCP audit_baseline)
-node index.js audit "https://shop.example.com/dashboard" \
+npx wick-ag-lens audit "https://shop.example.com/dashboard" \
   -a auth-state.json \
   --wcag-version="2.0,2.1" \
   --wcag-level="A,AA"
@@ -1089,6 +1104,7 @@ Run the following command in your project or global environment to install the s
 ```bash
 npx skills add sclavijosuero/wick-ag-lens
 ```
+This installs the skill into the current project, in `.agents/skills/wick-ag-lens/` (used by Cursor, Codex, Cline and other agents), and links it for Claude Code in `.claude/skills/`. Add `-g` to install it for your user, for all projects, instead. It also writes a `skills-lock.json` file that records what was installed.
 
 ### Option 2: Copy from the npm Package or Repository
 If you installed `wick-ag-lens` via npm, the skill file is bundled directly inside the package at:
@@ -1183,7 +1199,7 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
 #### Options Used to Generate This Output
 * **CLI Command:**
   ```bash
-  node index.js audit "https://example.com" \
+  npx wick-ag-lens audit "https://example.com" \
     --audits "v-doc-title,v-empty-buttons,i-focus-order" \
     --wcag-version "2.0,2.1" \
     --wcag-level "A,AA" \
@@ -1473,7 +1489,7 @@ What each step reports (the audits above, every other result is unchanged):
 
 Open `steps-report.json` in the [report viewer](#visual-html-report-viewer) to see these steps, their screenshots and the focus order. Add `?late=1` to the URL and `--wait-for-selector ".recommendations-ready"` to try the SPA-hydration example from [Usage Example 7](#7-single-page-application-spa-hydration--targeted-rules): the widget only mounts after about four seconds.
 
-**Behind a login, with every tool.** The package also ships a tiny sample server (`node samples/server.mjs`) that serves the same `steps-demo.html` publicly and behind a sign-in page. [docs/sample-journeys.md](docs/sample-journeys.md) runs that one journey with **no login and with each login method**, through the **CLI, WICK MCP and agent-browser**, so you can compare them side by side.
+**Behind a login, with every tool.** The package also ships a tiny sample server (`node node_modules/wick-ag-lens/samples/server.mjs`) that serves the same `steps-demo.html` publicly and behind a sign-in page. [docs/sample-journeys.md](docs/sample-journeys.md) runs that one journey with **no login and with each login method**, through the **CLI, WICK MCP and agent-browser**, so you can compare them side by side.
 
 The same pages are the base of the package's automated tests (see [`tests/README.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/README.md) in the repository), which assert the exact findings of every step above.
 
