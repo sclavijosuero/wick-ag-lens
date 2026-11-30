@@ -1,0 +1,35 @@
+{
+  "name": "wick-ag-lens-workspace",
+  "private": true,
+  "version": "3.0.0",
+  "description": "Dev workspace for wick-ag-lens: build + Playwright test framework. Never published.",
+  "type": "commonjs",
+  "scripts": {
+    "build": "node build.js",
+    "setup": "npm install && npm install --prefix cli && npx playwright install chromium",
+    "pretest": "node build.js",
+    "test": "playwright test",
+    "test:regression": "playwright test --project=regression",
+    "test:journeys": "playwright test --grep @journeys",
+    "test:logins": "playwright test --grep @logins",
+    "test:cli": "playwright test --grep @cli",
+    "test:mcp": "playwright test --grep @mcp",
+    "test:agent-browser": "playwright test --grep @agent-browser",
+    "test:viewer": "playwright test --grep @viewer",
+    "test:package": "playwright test --project=package",
+    "test:auth": "playwright test --grep @auth",
+    "test:a11y-auth": "playwright test --grep @a11y-auth",
+    "test:benchmark": "playwright test --grep @benchmark",
+    "test:live": "node tests/run-live.js",
+    "test:ui": "playwright test --ui",
+    "test:ui:all": "node tests/run-live.js --all --ui",
+    "report": "playwright show-report",
+    "pack:tarball": "node build.js && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && npm pack ./cli --pack-destination ./dist",
+    "pack:extension": "node scripts/package-extension.js",
+    "release:check": "node scripts/release-check.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.1",
+    "agent-browser": "^0.44.0"
+  }
+}

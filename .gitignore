@@ -1,0 +1,15 @@
+/cli/node_modules/
+/cli/core/
+/cli/skills/
+/cli/samples/
+/cli/LICENSE.md
+/extension/core/
+/reports/
+*-state.json
+/node_modules/
+/test-results/
+/playwright-report/
+/dist/
+
+# Raw outputs of guided benchmark runs (kept locally, about 420 KB each)
+/tests/benchmark/guided-runs/*/wick-output.json
