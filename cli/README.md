@@ -1540,3 +1540,15 @@ The viewer also has a dark theme (toggle it with the **Theme** button):
 * **Synchronous Step Execution:** Unlike the visual extension which handles erratic, asynchronous human clicking via a persistent `750ms` debounce timer, the CLI executes interaction steps (`--step`) in a strictly synchronous, blocking pipeline. It will not execute Step 2 until Step 1 has fully settled and completed its accessibility delta-diff.
 * **Cross-Origin Iframe Interactions:** While the WICK engine can successfully audit the *DOM* of cross-origin iframes, Playwright's strict execution context prevents the generic `--step` interaction flags (like `click::iframe-button`) from targeting elements deeply nested inside cross-origin sandbox frames without writing a custom `--auth-script` escape.
 * **JSON Payload Size (Screenshots):** Using the `-s` (`includeScreenshot: true`) flag encodes a full `1280x800` layout into a raw Base64 string at every single step. In multi-step user journeys (e.g., 10+ steps), this can dramatically bloat the final JSON file size and increase LLM token usage in AI workflows.
+
+### Security: what the WICK MCP server can do on your machine
+
+The WICK MCP server runs with **your user account's permissions** and does what the connected client (usually an AI assistant) asks, so treat whatever can send it requests as able to do the following:
+
+* **Write files anywhere you can write.** `get_audit_trail` with `outputFile` and `audit_baseline` with `saveAuthState` write to any path the client names. They create missing folders and replace an existing file without asking.
+* **Run JavaScript from a file.** `audit_baseline` with `authScript` loads the module at the path it is given and runs it with full access to your machine. The CLI option `--auth-script` does the same, but there you typed the path yourself.
+* **Open any address.** The audit visits whatever `url` and `loginUrl` it is given, including pages on your local network, and passes the sign-in details it is given to those pages.
+* **Save sign-in sessions.** A file written with `saveAuthState` (or the CLI `-a` option) holds session cookies and local storage. It is created owner-only where the operating system supports it. Keep it out of git and delete it when you are done.
+* **Error replies include a stack trace** with local file paths.
+
+What to do about it: connect the server only to clients you trust, do not let an assistant that is reading untrusted pages or documents drive it unattended (a malicious page could try to talk the assistant into calling these options), and prefer a dedicated test account over real credentials. The WICK CLI has none of the "client decides" risk: it does only what is on the command line you run.

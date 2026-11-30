@@ -31,6 +31,18 @@ check(rootPkg.version === version && manifest.version === version,
   `root package, cli package and extension manifest are all ${version}`,
   `versions differ: root ${rootPkg.version}, cli ${version}, extension ${manifest.version}`);
 check(/^\d+\.\d+\.\d+$/.test(manifest.version), 'the manifest version is plain numbers (the Chrome store rejects suffixes like -beta)', `manifest version "${manifest.version}" is not N.N.N`);
+// Version numbers typed into source files (they are not read from package.json, so they can be forgotten)
+const typedVersions = [
+  ['cli/index.js', /\.version\('([^']+)'\)/, 'the version printed by `wick-ag-lens --version`'],
+  ['cli/mcp-server.js', /new McpServer\(\{[^}]*?version:\s*"([^"]+)"/s, 'the version the MCP server reports to clients'],
+  ['extension/panel/panel.html', /<h1>WICK-AG-Lens v(\d[\w.-]*)<\/h1>/, 'the version in the extension panel header'],
+  ['extension/devtools.js', /WICK-AG-Lens v(\d[\w.-]*) Panel Created/, 'the version in the extension console message'],
+];
+for (const [file, re, what] of typedVersions) {
+  const m = rd(file).match(re);
+  check(m && m[1] === version, `${file} says ${version} (${what})`,
+    `${file} ${m ? `says ${m[1]}` : 'has no version text this check can find (did the code change?)'}, expected ${version} (${what})`);
+}
 const readme = rd('README.md');
 check(new RegExp(`^### v${version.replace(/\./g, '\\.')}\\b`, 'm').test(readme), `README Changelog has an entry for v${version}`, `README Changelog has no entry for v${version}`);
 
