@@ -5,6 +5,13 @@ import { z } from "zod";
 import fs from "fs";
 import path from "path";
 import { WICKScanner } from "./scanner.js";
+import catalog from "./audit-catalog.cjs";
+
+// An id that does not exist would run nothing and report "no issues", which looks like a pass: reject it instead
+function assertKnownAudits(ids) {
+  const unknown = catalog.unknownIds(ids || []);
+  if (unknown.length) throw new Error(catalog.unknownIdsMessage(unknown, "Call the list_audits tool to get the valid ids."));
+}
 
 const server = new McpServer({
   name: "wick-ag-lens-mcp",
@@ -34,7 +41,7 @@ server.tool(
     authState: z.string().optional().describe("Optional path to an existing Playwright storageState JSON file (cookies/localStorage) from agent-browser or Playwright. It is loaded, never written."),
     saveAuthState: z.string().optional().describe("Optional path to WRITE the session to after a successful login (requires a login method: authScript, loginUrl + authSteps, or loginUrl + user/pass). Reuse the file later through authState, with no login. The file holds live session cookies: keep it out of version control."),
     // Audit scope & WCAG filters
-    requestedAudits: z.array(z.string()).optional().describe("Optional list of specific audit IDs to run (e.g., ['i-focus-order', 'v-heading-errors'])."),
+    requestedAudits: z.array(z.string()).optional().describe("Optional list of specific audit IDs to run (e.g., ['i-focus-order', 'v-heading-errors']). Get the valid ids from the list_audits tool; an unknown id is rejected."),
     wcagVersions: z.array(z.string()).optional().describe("Optional WCAG versions to filter by (e.g., ['2.0', '2.1', '2.2'])."),
     wcagLevels: z.array(z.string()).optional().describe("Optional WCAG levels to filter by (e.g., ['A', 'AA', 'AAA'])."),
     // Viewport, screenshots & SPA timing
@@ -47,6 +54,7 @@ server.tool(
   },
   async (args) => {
     try {
+      assertKnownAudits(args.requestedAudits);
       const hasLogin = Boolean(args.authScript) ||
         Boolean(args.loginUrl && ((args.authSteps && args.authSteps.length > 0) || (args.user && args.pass)));
       if (args.saveAuthState && !hasLogin) {
@@ -137,7 +145,7 @@ server.tool(
     action: z.enum(["click", "fill", "select", "press", "hover", "wait"]).describe("The interaction type to execute."),
     target: z.string().optional().describe("The CSS selector of the target element (or milliseconds if action is 'wait', or 'active' for global key presses)."),
     value: z.string().optional().describe("The text to fill, option value to select, or keyboard key to press (e.g., 'Enter', 'Tab', 'Escape')."),
-    requestedAudits: z.array(z.string()).optional(),
+    requestedAudits: z.array(z.string()).optional().describe("Optional list of audit IDs to run (see list_audits); an unknown id is rejected."),
     wcagVersions: z.array(z.string()).optional(),
     wcagLevels: z.array(z.string()).optional(),
     includeScreenshot: z.boolean().optional(),
@@ -148,6 +156,7 @@ server.tool(
       if (!activeScanner) {
         throw new Error("No active baseline found. Please run 'audit_baseline' first.");
       }
+      assertKnownAudits(args.requestedAudits);
 
       const step = {
         action: args.action,
@@ -174,6 +183,29 @@ server.tool(
     } catch (error) {
       return {
         content: [{ type: "text", text: `Error executing interact_and_diff: ${error.message}\n${error.stack}` }],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "list_audits",
+  "Lists the audit ids this server can run (id, name, category, severity, WCAG level), so you can pass them as requestedAudits without guessing. Use ids to look up a few; details adds what each audit checks, why it matters and how to fix it.",
+  {
+    ids: z.array(z.string()).optional().describe("Only these audit ids. Omit for all of them."),
+    details: z.boolean().optional().describe("Also return what, why and fix for each audit (larger reply).")
+  },
+  async (args) => {
+    try {
+      assertKnownAudits(args.ids);
+      const audits = catalog.listAudits({ ids: args.ids || [], details: Boolean(args.details) });
+      return {
+        content: [{ type: "text", text: JSON.stringify({ count: audits.length, audits }, null, 2) }],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error executing list_audits: ${error.message}` }],
         isError: true,
       };
     }

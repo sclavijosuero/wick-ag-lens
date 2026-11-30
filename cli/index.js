@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import { WICKScanner } from './scanner.js';
+import catalog from './audit-catalog.cjs';
 
 const program = new Command();
 
@@ -41,6 +42,15 @@ program.command('audit <url>')
   .option('-i, --interactive', 'Launches a visible browser for 30 seconds to manually solve Captchas/MFA or Cookie banners')
   .option('-a, --auth-state <path>', 'Path to save (or load) a Playwright storage state JSON file (cookies/localStorage)')
   .action(async (url, options) => {
+      // An id that does not exist would otherwise run nothing and report "no issues", which looks like a pass
+      if (options.audits) {
+          const unknown = catalog.unknownIds(options.audits.split(',').map(s => s.trim()).filter(Boolean));
+          if (unknown.length) {
+              console.error(catalog.unknownIdsMessage(unknown, 'Run "npx wick-ag-lens audits" to list the valid ids.'));
+              process.exit(1);
+          }
+      }
+
       const scanner = new WICKScanner();
       
       await scanner.init({
@@ -120,6 +130,22 @@ program.command('audit <url>')
 
       console.log(JSON.stringify(scanner.getAuditTrail(), null, 2));
       await scanner.close();
+  });
+
+program.command('audits')
+  .description('List every audit id with its name, category, severity and WCAG level. Use the ids with: audit --audits <list>')
+  .option('--json', 'Print JSON (an array of audits) instead of a table')
+  .option('--id <list>', 'Only these audit ids (comma-separated)')
+  .option('--details', 'Also include what each audit checks, why it matters and how to fix it')
+  .action((options) => {
+      const ids = options.id ? options.id.split(',').map(s => s.trim()).filter(Boolean) : [];
+      const unknown = catalog.unknownIds(ids);
+      if (unknown.length) {
+          console.error(catalog.unknownIdsMessage(unknown, 'Run "npx wick-ag-lens audits" to list the valid ids.'));
+          process.exit(1);
+      }
+      const audits = catalog.listAudits({ ids, details: Boolean(options.details) });
+      console.log(options.json ? JSON.stringify(audits, null, 2) : catalog.formatTable(audits, { details: Boolean(options.details) }));
   });
 
 program.parse();

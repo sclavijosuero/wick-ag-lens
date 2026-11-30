@@ -37,6 +37,7 @@
     "index.js",
     "mcp-server.js",
     "scanner.js",
+    "audit-catalog.cjs",
     "cli-adapter.js",
     "core/",
     "skills/",

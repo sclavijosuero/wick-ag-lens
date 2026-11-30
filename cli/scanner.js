@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import catalog from './audit-catalog.cjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -133,12 +134,7 @@ export class WICKScanner {
     // In a repository checkout, fall back to the root /core. Fails loudly instead of letting every frame fail quietly,
     // which would produce a report that says "no issues" on every page.
     resolveCorePath() {
-        const candidates = [path.resolve(__dirname, 'core'), path.resolve(__dirname, '../core')];
-        const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'a11y-config.js')) && fs.existsSync(path.join(dir, 'shared-utils.js')));
-        if (!found) {
-            throw new Error(`WICK-AG-Lens engine files (core/a11y-config.js, core/shared-utils.js) not found. Looked in: ${candidates.join(' and ')}. In a repository checkout run "node build.js"; if you installed the package, reinstall it.`);
-        }
-        return found;
+        return catalog.findCorePath(__dirname);   // shared with the audit list (audit-catalog.cjs)
     }
 
     async injectCore(frameOrPage) {

@@ -14,6 +14,7 @@ Follow this exact routing hierarchy and token-hygiene protocol for all web audit
 2. **Scope the Analysis by Default (WCAG 2.0 and 2.1, levels A and AA):**
    - Pass `wcagVersions: ["2.0", "2.1"]` and `wcagLevels: ["A", "AA"]`. The filters apply per rule **and per result type** (for example, text contrast reports only AA failures, not AAA ones), exactly like the extension's version and level checkboxes. Add `"2.2"` or `"AAA"` only when the user asks for them.
    - To cut noise further, pass targeted `requestedAudits` (e.g., `["v-heading-errors", "v-unlabeled-inputs", "v-placeholder-label", "v-label-in-name"]`).
+   - **Never invent an audit id.** Look the ids up: the WICK MCP tool `list_audits` (`ids` to check a few, `details` for what/why/fix), or `npx wick-ag-lens audits` (add `--id <list> --details`, or `--json`) from a terminal. An id that does not exist is rejected with an error and suggestions; it does not run silently.
 3. **Never Dump Raw JSON or Full DOM Trees:**
    - In Playwright MCP, never call `browser_snapshot` repeatedly without a state change; prefer targeted `browser_evaluate` queries.
    - Parse WICK-AG-Lens delta logs internally and output only the structured Markdown summary below.

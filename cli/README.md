@@ -22,7 +22,8 @@ It runs the **same 55 heuristic rulesets as the Chrome extension**, across the s
 11. [CLI & MCP JSON Output Format](#cli--mcp-json-output-format)
 12. [Sample Pages (Try It Without a Server)](#sample-pages-try-it-without-a-server)
 13. [Visual HTML Report Viewer](#visual-html-report-viewer)
-14. [CLI & MCP Limitations & Technical Bounds](#cli--mcp-limitations--technical-bounds)
+14. [Audit Reference: Every Audit ID](#audit-reference-every-audit-id)
+15. [CLI & MCP Limitations & Technical Bounds](#cli--mcp-limitations--technical-bounds)
 
 ---
 
@@ -61,13 +62,38 @@ npx wick-ag-lens audit https://example.com
 ```
 *(From a clone of the repository: `node index.js audit https://example.com`, inside the `cli` folder.)*
 
+### Getting Help in the Terminal
+
+Every command describes itself, so you can find an option or an audit id without opening this document:
+
+```bash
+npx wick-ag-lens --help          # the commands: audit, audits
+npx wick-ag-lens audit --help    # every option of the audit command (--audits, --step, --wcag-level, ...)
+npx wick-ag-lens audits          # every audit id, with name, severity and WCAG level
+npx wick-ag-lens audits --help   # its options (--id, --details, --json)
+```
+
+The WICK MCP server has no help command: your AI client shows each tool's description and parameters in its tool list, and the `list_audits` tool returns the audit ids. `agent-browser` has its own `agent-browser --help`.
+
 ### CLI Options
 
 You can pass several arguments to customize the run:
 
-* `--audits <list>`: Comma-separated list of specific audit IDs to run (e.g., `v-doc-title,v-empty-links`). If omitted, all available audits (both **Violations & Warnings** and **Informative & Structure**) are evaluated by default.
+* `--audits <list>`: Comma-separated list of specific audit IDs to run (e.g., `v-doc-title,v-empty-links`). If omitted, all available audits (both **Violations & Warnings** and **Informative & Structure**) are evaluated by default. An id that does not exist is rejected with an error (and "did you mean" suggestions) instead of running nothing. List every id with `npx wick-ag-lens audits`, or see the [Audit Reference](#audit-reference-every-audit-id).
 * `--wcag-version <versions>`: Comma-separated list to strictly filter executed audits by WCAG version (e.g., `2.0,2.1,2.2`). If omitted, all supported versions are evaluated by default. Filters apply per rule **and per result type**: for example text contrast reports only the AA failures when `AAA` is not selected, exactly like the extension's checkboxes.
 * `--wcag-level <levels>`: Comma-separated list to strictly filter executed audits by WCAG conformance level (e.g., `A,AA,AAA`). If omitted, all supported levels are evaluated by default.
+
+### Listing the Audit IDs (`audits`)
+
+You do not need the source code to find an id. This prints every audit with its id, name, category, severity and WCAG level (the same list as the [Audit Reference](#audit-reference-every-audit-id)):
+
+```bash
+npx wick-ag-lens audits                                 # all audits, grouped by tab
+npx wick-ag-lens audits --id v-empty-buttons --details  # one or a few, with what / why / fix
+npx wick-ag-lens audits --json                          # machine-readable (an array)
+```
+
+The WICK MCP server has the same list as the `list_audits` tool, so an AI agent can look ids up without reading any documentation.
 * `-w, --width <pixels>`: Sets the viewport width to test responsive layouts (defaults to `1280`).
 * `-H, --height <pixels>`: Sets the viewport height to test responsive layouts (defaults to `800`).
 * `-s, --screenshot`: Includes a Base64 JPEG screenshot of the rendered page inside the final JSON output.
@@ -779,7 +805,7 @@ Three different things are called "MCP" in this guide. They do different jobs:
 
 | Name used here | What it is | Its tools | What it does |
 | :-- | :-- | :-- | :-- |
-| **WICK MCP** | This package's own MCP server (`wick-ag-lens`), started with `npx -y --package=wick-ag-lens wick-mcp` (or `node cli/mcp-server.js` from a clone of the repository). In the agent's tool list its tools appear as `wick-ag-lens:*` | `audit_baseline`, `interact_and_diff`, `get_audit_trail` | Runs the accessibility audits. It is the same audit engine as the CLI |
+| **WICK MCP** | This package's own MCP server (`wick-ag-lens`), started with `npx -y --package=wick-ag-lens wick-mcp` (or `node cli/mcp-server.js` from a clone of the repository). In the agent's tool list its tools appear as `wick-ag-lens:*` | `audit_baseline`, `interact_and_diff`, `get_audit_trail`, `list_audits` | Runs the accessibility audits. It is the same audit engine as the CLI |
 | **Playwright MCP** | A separate, general-purpose browser server (`@playwright/mcp`), not part of this package | `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_storage_state`... | Only drives a browser (scouting the page, logging in). It runs no WICK-AG-Lens audits |
 | **MCP SDK client** | The official library (`@modelcontextprotocol/sdk`) that code uses to call any MCP server | None. It is not a server | Appears only in the test example below, where it calls the WICK MCP server |
 
@@ -790,6 +816,7 @@ From here on, "WICK MCP" always means the first row and "Playwright MCP" the sec
   * **Scope & Filtering:** `requestedAudits`, `wcagVersions`, and `wcagLevels`.
   * **Viewport & Timing:** `viewportWidth`, `viewportHeight`, `waitMs`, `waitForSelector`, `includeScreenshot` (Base64 JPEG visual context) and `screenshotQuality` (`1`-`100`, defaults to `70`).
 * `interact_and_diff`: Executes a post-baseline interaction (`action`: `"click" | "fill" | "select" | "press" | "hover" | "wait"`, `target`, `value`), waits for the SPA router to settle via the internal double-debounce event, and returns a delta log of `new_findings` and `resolved_findings`. Also supports `requestedAudits`, `wcagVersions`, `wcagLevels`, `includeScreenshot` and `screenshotQuality`.
+* `list_audits`: Lists the audit ids this server can run, with name, category, severity and WCAG level (`ids` to look up a few, `details` to add what / why / fix). Call it instead of guessing an id: an unknown id in `requestedAudits` is rejected with an error. The full list is about 24 KB, so ask for the ids you need.
 * `get_audit_trail`: Returns the full chronological Action-State timeline log with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary`. With `outputFile` (a path), the full trail is **written to that file** and the reply is only a short confirmation (see [Saving the report to a file, and what it costs in tokens](#saving-the-report-to-a-file-and-what-it-costs-in-tokens)).
 
 ### Session Protocol & Reading the Results
@@ -811,7 +838,7 @@ Every tool replies with a single MCP `content` item of `type: "text"` whose `tex
 | `get_audit_trail` | The **full trail** again, with every step so far | The complete session, e.g. to write a report |
 | `get_audit_trail` with `outputFile` | A **short confirmation**: `output_file` (`{ saved, path, bytes, steps }`) and `global_summary`. The full trail goes to the file instead | Keeping the whole report without loading it into the conversation |
 
-The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To keep an agent's context small, leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`.
+The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To choose which audits to run, get the ids from `list_audits` (or the [Audit Reference](#audit-reference-every-audit-id)). To keep an agent's context small, leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`.
 
 #### Saving the report to a file, and what it costs in tokens
 
@@ -827,7 +854,7 @@ The key point: **the replies of the individual calls already carry the findings.
 | `interact_and_diff` (15 calls) | One step each. Always returned: it is the per-step feedback the agent needs | 9-40 KB each, about 19 KB on average | **5K-6K on average** (largest 10K-13K), **73K-97K** for the 15 |
 | `get_audit_trail` **without** `outputFile` | The whole trail again, on top of the replies above | about 430 KB | **108K-144K**, and it stays in context for every later call |
 | `get_audit_trail` **with** `outputFile` | A short confirmation. The trail goes to a file written by the server | about 320 bytes | **80-105** (plus about 25 output tokens for the parameter) |
-| The 3 tool schemas | Part of every request, with or without a saved file | about 5 KB | **1.3K-1.7K on every turn** |
+| The 4 tool schemas | Part of every request, with or without a saved file | about 6 KB | **1.5K-2.0K on every turn** |
 
 Three more cases:
 
@@ -927,7 +954,7 @@ Where the entry goes depends on the client:
 * **Claude Code:** `.mcp.json` in your project's root folder (create it), or run `claude mcp add wick-ag-lens -- npx -y --package=wick-ag-lens wick-mcp`. `.mcp.json` is meant to be committed so the whole team gets the server; Claude Code asks for approval the first time it sees it.
 * **Cursor:** `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for all projects. Same `mcpServers` block.
 
-Other MCP clients (Windsurf, Cline, ...) use the same `mcpServers` block in their own settings file; check the client's documentation for its location. After restarting the client, the tools `audit_baseline`, `interact_and_diff` and `get_audit_trail` should appear in its list of MCP tools.
+Other MCP clients (Windsurf, Cline, ...) use the same `mcpServers` block in their own settings file; check the client's documentation for its location. After restarting the client, the tools `audit_baseline`, `interact_and_diff`, `get_audit_trail` and `list_audits` should appear in its list of MCP tools.
 
 ---
 
@@ -1529,6 +1556,87 @@ The viewer also has a dark theme (toggle it with the **Theme** button):
 ![WICK-AG-Lens report viewer with an audit report loaded, dark theme](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded-dark.png)
 
 > Any file containing an `audit_trail` array is accepted.
+
+---
+
+## Audit Reference: Every Audit ID
+
+Every audit has a stable id. You use it in three places: `--audits` on the CLI, `requestedAudits` on the WICK MCP tools, and `auditId` in the reports. The prefix tells the tab: `v-` is **Violations & Warnings**, `i-` is **Informative & Structure**.
+
+```bash
+npx wick-ag-lens audit https://example.com --audits v-empty-buttons,v-missing-alt
+```
+
+The tables below are generated from the engine (`core/a11y-config.js`), so they list exactly what your installed version runs. The terminal and the MCP give the same list: `npx wick-ag-lens audits` and the `list_audits` tool. The name is what the Chrome extension shows. For the full logic of each audit, see the [Audit Library & Ruleset](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#audit-library--ruleset).
+
+<!-- audit-reference:start (generated from core/a11y-config.js by scripts/audit-reference.js: do not edit by hand) -->
+
+### Violations & Warnings (27 audits, ids start with `v-`)
+
+| ID | Name | Category | Severity | WCAG (version level) | Detection | What it flags |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| `v-doc-title` | Document Title | Structure & Document | Critical | 2.0 A | Rule-based | Missing or empty `<title>` element |
+| `v-page-encoding` | Page Encoding | Structure & Document | Moderate | 2.0 A | Rule-based | Missing `UTF-8` character encoding |
+| `v-autoplay-media` | Auto-playing Media | Structure & Document | Serious | 2.0 A | Rule-based | Audio/Video elements set to `autoplay` |
+| `v-heading-errors` | Heading Hierarchy Errors | Structure & Document | Moderate | 2.0 A | Best-effort | Skipped levels (e.g., `H1` to `H3`) or fake non-semantic headings |
+| `v-svg-accessible` | Inaccessible SVGs | Images & Media | Critical | 2.0 A | Rule-based | Inline `<svg>` elements missing accessible names or `aria-hidden` |
+| `v-missing-alt` | Missing Alt Text | Images & Media | Critical | 2.0 A | Rule-based | Images lacking an `alt` attribute |
+| `v-uncaptioned-video` | Uncaptioned Video | Images & Media | Critical | 2.0 A | Rule-based | Video elements missing `<track>` elements |
+| `v-redundant-alt` | Redundant Alt Text | Images & Media | Minor | 2.0 A | Best-effort | `alt` text containing 'image of' or 'photo of' |
+| `v-empty-links` | Empty Links | Links & Navigation | Critical | 2.0 A | Rule-based | Links without readable text or an `aria-label` |
+| `v-suspicious-links` | Suspicious Link Targets | Links & Navigation | Critical | 2.0 A | Pattern-based | Links missing routing context acting as buttons (missing `role='button'`) |
+| `v-generic-link` | Generic Link Text | Links & Navigation | Moderate | 2.0 A | Best-effort | Ambiguous text like 'Click Here' |
+| `v-unwarned-window` | Unwarned New Window Links | Links & Navigation | Moderate | 2.0 AAA | Pattern-based | `target='_blank'` links without an accessible warning |
+| `v-unlabeled-inputs` | Unlabeled Form Inputs | Forms & Controls | Critical | 2.0 A | Rule-based | Inputs missing programmatic names (e.g., `aria-label`) |
+| `v-empty-buttons` | Empty Buttons | Forms & Controls | Critical | 2.0 A | Rule-based | Buttons without readable text or an `aria-label` |
+| `v-placeholder-label` | Placeholder as Label | Forms & Controls | Serious | 2.0 A | Pattern-based | Inputs relying solely on the `placeholder` attribute |
+| `v-autocomplete-invalid` | Invalid Autocomplete | Forms & Controls | Moderate | 2.1 AA | Rule-based | Inputs with invalid or conflicting `autocomplete` tokens |
+| `v-unfocusable` | Unfocusable Clickables | Keyboard Navigation | Critical | 2.0 A | Best-effort | Clickable `<div>` or `<span>` elements missing keyboard support |
+| `v-tabindex` | Tabindex Violations | Keyboard Navigation | Serious | 2.0 A | Rule-based | Elements dynamically forcing focus order via `tabindex` |
+| `v-accesskey` | Accesskey Attributes | Keyboard Navigation | Moderate | 2.1 A | Rule-based | Explicit `accesskey` definitions |
+| `v-disabled-focus` | Disabled Focus Outlines (Heuristic) | Keyboard Navigation | Manual | 2.0 AA | Best-effort | Interactive elements hiding `:focus` rings without fallbacks |
+| `v-duplicate-id` | Duplicate ID Attributes | ARIA Names (Errors) | Critical | 2.0 A | Rule-based | Multiple elements sharing the exact same `id` |
+| `v-broken-aria-ref` | Broken ARIA References | ARIA Names (Errors) | Critical | 2.0 A | Rule-based | ARIA relationship attributes pointing to non-existent DOM IDs |
+| `v-prohibited-names` | Prohibited Author Names | ARIA Names (Errors) | Serious | 2.0 A | Rule-based | Structural roles containing `aria-label` |
+| `v-label-in-name` | Label in Name Mismatch | ARIA Names (Errors) | Serious | 2.1 A | Pattern-based | Visible text is not included in the `aria-label` |
+| `v-aria-hidden-focus` | Focusable in Aria-Hidden | ARIA States (Errors) | Critical | 2.0 A | Rule-based | Active controls trapped in `aria-hidden='true'` trees |
+| `v-aria-invalid` | Invalid ARIA State | ARIA States (Errors) | Serious | 2.0 A | Rule-based | Form controls explicitly marked `aria-invalid='true'` |
+| `v-text-contrast` | Text Color Contrast | Visual & Contrast | Critical | 2.0 AA, 2.0 AAA, 2.1 AA, 2.1 AAA, 2.2 AA, 2.2 AAA | Best-effort | Evaluates effective contrast ratio between text and its background. |
+
+### Informative & Structure (28 audits, ids start with `i-`)
+
+| ID | Name | Category | Severity | WCAG (version level) | Detection | What it flags |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| `i-valid-headings` | Valid Heading Order | Structure & Document | Informative | 2.0 A | Rule-based | Standard `H1-H6` structural outline |
+| `i-landmarks` | Landmark Regions | Structure & Document | Informative | 2.0 A | Rule-based | HTML5 and ARIA structural landmark containers |
+| `i-tables` | Table & Grid Structure | Structure & Document | Informative | 2.0 A | Rule-based | Native `<table>` and ARIA data grids |
+| `i-lists` | Lists and List Items | Structure & Document | Informative | 2.0 A | Rule-based | Unordered (`<ul>`), ordered (`<ol>`), and definition lists (`<dl>`) |
+| `i-language` | Language Definitions | Structure & Document | Informative | 2.0 A, 2.0 AA | Rule-based | Phonetic shifts and root `lang` declarations |
+| `i-image-alts` | Display Image Alternatives | Images & Media | Informative | 2.0 A | Rule-based | Prints `alt` text for all images |
+| `i-captioned-video` | Captioned Video | Images & Media | Informative | 2.0 A | Rule-based | Videos containing `<track>` elements |
+| `i-iframes` | Iframe Context & Titles | Images & Media | Informative | 2.0 A | Rule-based | Analyzes third-party embed context and `title` attributes |
+| `i-warned-window` | Warned New Window Links | Links & Navigation | Informative | 2.0 AAA | Pattern-based | `target='_blank'` links with proper warning |
+| `i-fieldsets` | Fieldsets & Captions | Forms & Controls | Informative | 2.0 A | Rule-based | Visual grouping containers (`<fieldset>`) |
+| `i-touch-targets` | Touch Target Sizes | Forms & Controls | Informative | 2.2 AA, 2.1 AAA | Rule-based | Calculates interactive pixel bounds (`width` / `height`) |
+| `i-readonly-fields` | Read-Only Fields | Forms & Controls | Informative | 2.0 A | Rule-based | Inputs marked as `readonly` or `aria-readonly` |
+| `i-tabindex-all` | Tabindex (Comparison) | Keyboard Navigation | Informative | 2.0 A | Rule-based | Visual comparison of all `tabindex` usages |
+| `i-focus-order` | Display Focus Order | Keyboard Navigation | Informative | 2.0 A | Pattern-based | Sequential trace of naturally focusable elements |
+| `i-aria-roles` | ARIA Roles & Attributes | ARIA Roles (Identity) | Informative | 2.0 A | Rule-based | Maps explicit `role` definitions |
+| `i-aria-roledescription` | Aria-Roledescription | ARIA Roles (Identity) | Informative | 2.0 A | Rule-based | Custom semantic overrides via `aria-roledescription` |
+| `i-accessible-name` | Accessible Name Resolution | ARIA Names & Relationships | Informative | 2.0 A | Pattern-based | Computes and prints the resolved accessible name |
+| `i-field-desc` | Form Field Descriptions | ARIA Names & Relationships | Informative | 2.0 A | Rule-based | Supplemental instructional text (`aria-describedby`) |
+| `i-aria-details` | Aria-Details | ARIA Names & Relationships | Informative | 2.0 A | Rule-based | Complex contextual links via `aria-details` |
+| `i-aria-controls` | Aria-Controls | ARIA Names & Relationships | Informative | 2.0 A | Rule-based | Remote DOM visibility targets (`aria-controls`) |
+| `i-aria-owns` | Aria-Owns | ARIA Names & Relationships | Informative | 2.0 A | Rule-based | Remote programmatic ownership (`aria-owns`) |
+| `i-aria-setsize` | List Set & Position | ARIA Names & Relationships | Informative | 2.0 A | Rule-based | Virtual list mapping (`aria-setsize`, `aria-posinset`) |
+| `i-aria-live` | ARIA Live Regions | ARIA States (Conditions) | Informative | 2.1 AA | Rule-based | Maps dynamic `aria-live` injection containers |
+| `i-required-fields` | Required Fields | ARIA States (Conditions) | Informative | 2.0 A | Rule-based | Mandatory input enforcement (`required` / `aria-required`) |
+| `i-aria-expanded` | Aria-Expanded State | ARIA States (Conditions) | Informative | 2.0 A | Rule-based | Expandable/collapsible widget states (`aria-expanded`) |
+| `i-aria-pressed` | Aria-Pressed State | ARIA States (Conditions) | Informative | 2.0 A | Rule-based | Toggle button states (`aria-pressed`) |
+| `i-aria-value` | Aria-Value Properties | ARIA States (Conditions) | Informative | 2.0 A | Rule-based | Slider & progress bar states (`valuenow`, `valuetext`) |
+| `i-aria-haspopup` | Aria-Haspopup | ARIA States (Conditions) | Informative | 2.0 A | Rule-based | Elements triggering overlays (`aria-haspopup`) |
+
+<!-- audit-reference:end -->
 
 ---
 
