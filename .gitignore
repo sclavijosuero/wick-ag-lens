@@ -2,6 +2,7 @@
 /cli/core/
 /cli/skills/
 /cli/samples/
+/cli/LICENSE.md
 /extension/core/
 /reports/
 *-state.json

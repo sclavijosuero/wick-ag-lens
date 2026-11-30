@@ -39,6 +39,14 @@ buildTarget(sourceDir, cliDest, 'CLI');
 buildTarget(skillsSourceDir, cliSkillsDest, 'CLI Skills');
 buildTarget(samplesSourceDir, cliSamplesDest, 'CLI Samples');
 
+// The license must ship inside the npm package (npm only includes a LICENSE that sits in the package folder)
+try {
+  fs.copyFileSync(path.join(__dirname, 'LICENSE.md'), path.join(__dirname, 'cli', 'LICENSE.md'));
+} catch (err) {
+  console.error('❌ [Error] Failed to copy LICENSE.md into /cli:', err);
+  process.exit(1);
+}
+
 // Final Success Messages
 console.log('✅ WICK-AG-Lens v3.0.0 Build Complete.');
 console.log('   📦 The /extension folder is ready for the Chrome Web Store.');

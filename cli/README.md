@@ -1,10 +1,10 @@
 # WICK-AG-Lens: Headless CLI, MCP Server & `agent-browser` Guide
 
-> [**← Back to Main Project Documentation**](../README.md) | [**Chrome DevTools Extension Guide →**](../extension/README.md)
+> [**← Back to Main Project Documentation**](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md) | [**Chrome DevTools Extension Guide →**](https://github.com/sclavijosuero/wick-ag-lens/blob/main/extension/README.md)
 
 The **WICK-AG-Lens CLI & MCP Package** utilizes Playwright to inject the shared WICK-AG-Lens core accessibility heuristics into a headless browser. It equips CI/CD pipelines and AI coding agents (Claude Code, Claude Desktop, Cursor, Windsurf, Copilot) with deterministic DOM auditing, multi-step authentication, real-time SPA delta-diffing, **`agent-browser`** session handoffs, and a bundled **AI Agent Skill (`SKILL.md`)**.
 
-It runs the **same 55 heuristic rulesets as the Chrome extension**, across the same two tabs: **Violations & Warnings** (actionable failures, 27 rules) and **Informative & Structure** (valid page architecture and semantic patterns, 28 rules). *(See the full [Audit Library & Ruleset](../README.md#audit-library--ruleset).)* The WCAG **Version** (`2.0`, `2.1`, `2.2`) and **Level** (`A`, `AA`, `AAA`) filters work like the extension's checkboxes: `--wcag-version` / `--wcag-level` (MCP: `wcagVersions` / `wcagLevels`) restrict both which rules run and, for rules that report several kinds of result (text contrast, touch targets, language of parts), which of those results are reported.
+It runs the **same 55 heuristic rulesets as the Chrome extension**, across the same two tabs: **Violations & Warnings** (actionable failures, 27 rules) and **Informative & Structure** (valid page architecture and semantic patterns, 28 rules). *(See the full [Audit Library & Ruleset](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#audit-library--ruleset).)* The WCAG **Version** (`2.0`, `2.1`, `2.2`) and **Level** (`A`, `AA`, `AAA`) filters work like the extension's checkboxes: `--wcag-version` / `--wcag-level` (MCP: `wcagVersions` / `wcagLevels`) restrict both which rules run and, for rules that report several kinds of result (text contrast, touch targets, language of parts), which of those results are reported.
 
 ---
 
@@ -681,7 +681,7 @@ test('signs in once, saves the session, then reuses it with no login', async ({}
 ```
 To assert accessibility results too, check `step.new_findings` (for example that a rule you care about reports nothing). The WICK MCP equivalent, called with the official MCP SDK client, is in [Session Protocol & Reading the Results](#session-protocol--reading-the-results).
 
-A complete, runnable version of these tests (CLI and WICK MCP) runs against a local fake identity provider on a different origin: see [`tests/regression/login-methods.spec.js`](../tests/regression/login-methods.spec.js) in the repository (the SSO method is one of the five it runs, with the CLI and with WICK MCP). It is the best place to copy patterns from.
+A complete, runnable version of these tests (CLI and WICK MCP) runs against a local fake identity provider on a different origin: see [`tests/regression/login-methods.spec.js`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/regression/login-methods.spec.js) in the repository (the SSO method is one of the five it runs, with the CLI and with WICK MCP). It is the best place to copy patterns from.
 
 **Best practices**
 * **Use a dedicated test account** without MFA for automated audits, or sign in by hand once (Recipe C) and reuse the saved session.
@@ -808,7 +808,7 @@ The full trail has the structure described in [CLI & MCP JSON Output Format](#cl
 
 `get_audit_trail` takes an optional `outputFile`: the server writes the full trail (the same JSON it would return) to that path, creates missing folders, replaces an existing file, and replies with a short confirmation. The file is what the [report viewer](#visual-html-report-viewer) opens, and what any later analysis reads. The model does not have to write it out, so **saving costs almost nothing**. What costs tokens is anything that puts the full report in the model's context, or has the model type it.
 
-The sizes below were **measured** on the benchmark shop's 15-step journey (login, then 16 entries) by calling the real server, with no model involved ([`tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md`](../tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)). The **token figures are estimates** (bytes divided by 3 to 4, a rule of thumb for JSON; the real count depends on the model). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
+The sizes below were **measured** on the benchmark shop's 15-step journey (login, then 16 entries) by calling the real server, with no model involved ([`tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)). The **token figures are estimates** (bytes divided by 3 to 4, a rule of thumb for JSON; the real count depends on the model). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
 
 The key point: **the replies of the individual calls already carry the findings.** The baseline and the 15 step replies add up to about 95K-130K tokens of context, and the full trail (about 430 KB, 108K-144K tokens) repeats the same data. Calling `get_audit_trail` without `outputFile` therefore roughly **doubles** what the report costs in context.
 
@@ -830,7 +830,7 @@ In short: **the CLI redirect and `outputFile` are free ways to keep the report. 
 
 #### Example: driving the protocol from a Playwright test
 
-This is how the package's own test suite calls the server (see [`tests/regression/audits.spec.js`](../tests/regression/audits.spec.js)). The WICK MCP server is the one being called. The caller is the official MCP SDK client (`@modelcontextprotocol/sdk`, a generic library for calling any MCP server from code), so it talks to the server exactly as an AI agent would. No Playwright MCP server is involved: Playwright is only the test runner.
+This is how the package's own test suite calls the server (see [`tests/regression/audits.spec.js`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/regression/audits.spec.js)). The WICK MCP server is the one being called. The caller is the official MCP SDK client (`@modelcontextprotocol/sdk`, a generic library for calling any MCP server from code), so it talks to the server exactly as an AI agent would. No Playwright MCP server is involved: Playwright is only the test runner.
 
 ```js
 import { test, expect } from '@playwright/test';
@@ -991,7 +991,7 @@ audit_baseline(url: "https://shop.example.com/dashboard", authState: "state.json
 
 ## AI Agent Skill Setup (`SKILL.md`)
 
-WICK-AG-Lens includes a portable, token-efficient **Agent Skill** ([`skills/wick-ag-lens/SKILL.md`](../skills/wick-ag-lens/SKILL.md)) that teaches AI coding assistants how to orchestrate **WICK-AG-Lens CLI/MCP**, **`agent-browser`**, and **Playwright MCP** while preventing Base64 screenshot bloat and noisy informative payloads from exhausting context windows.
+WICK-AG-Lens includes a portable, token-efficient **Agent Skill** ([`skills/wick-ag-lens/SKILL.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/skills/wick-ag-lens/SKILL.md)) that teaches AI coding assistants how to orchestrate **WICK-AG-Lens CLI/MCP**, **`agent-browser`**, and **Playwright MCP** while preventing Base64 screenshot bloat and noisy informative payloads from exhausting context windows.
 
 ### How the Skill Routes Tasks
 
@@ -1000,7 +1000,7 @@ The skill picks the cheapest route that works. In this section **WICK MCP** is t
 This section goes in this order: the tiers, the order the skill follows, the analysis the numbers come from, **Table 1** (what each route needs and what the agent does) and **Table 2** (report size, tokens and cost for the same routes, row for row).
 
 * **Tier 1: selectors known.** You already know the URL, the login and the selectors (or can read them with one baseline audit), so there is nothing to scout. The audit runs with the WICK CLI (one shell command), or with the WICK MCP tools when there is no terminal.
-* **Tier 2: page or login unknown, terminal available.** The agent scouts the page and logs in first, with `agent-browser` or, if that is what you have, Playwright MCP, then audits with the CLI. It uses the WICK MCP tools for the audit only when it must read each step's findings before choosing the next action. Scouting with `agent-browser` uses fewer tokens than Playwright MCP: about 35% fewer, or Playwright MCP about 53% more, in [our benchmark](../tests/benchmark/reports/guided-2026-11-25.md) of the browsing tools alone, without the skill, 15 steps, 5 runs each; it varies with page size, task length and tool versions.
+* **Tier 2: page or login unknown, terminal available.** The agent scouts the page and logs in first, with `agent-browser` or, if that is what you have, Playwright MCP, then audits with the CLI. It uses the WICK MCP tools for the audit only when it must read each step's findings before choosing the next action. Scouting with `agent-browser` uses fewer tokens than Playwright MCP: about 35% fewer, or Playwright MCP about 53% more, in [our benchmark](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/guided-2026-11-25.md) of the browsing tools alone, without the skill, 15 steps, 5 runs each; it varies with page size, task length and tool versions.
 * **Tier 3: no terminal.** The agent scouts with Playwright MCP and audits with the WICK MCP tools. It is the most expensive route and is used only when there is no shell (for example, Claude Desktop).
 
 **The order the skill follows**, from the cheapest route to the most expensive. The multiples are estimates of the same journey's cost, with Tier 2 (`agent-browser` + CLI) as 1× (Sonnet, from Table 2 below). The setup is what each route needs beyond the `wick-ag-lens` package; Table 1 lists it in full.
@@ -1066,12 +1066,14 @@ Reading the table:
 * **Saving the report to a file costs nothing extra on any route.** What adds cost is putting the full report in context: the "full report returned into context" rows add about 126K fresh tokens (about $0.34 on Sonnet).
 * **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn.
 * **Caveats:** the MCP rows were sized on the 15-step journey, so they are probably about 25% high against the 11-point CLI baseline. Their cost is an estimate until an agent runs them. The CLI-only row relies on the guess that scouting is about 40% of a run. Haiku and Opus figures for the Playwright MCP row are scaled from Sonnet.
-* **Sources:** the [skill evaluation](../tests/benchmark/reports/skill-eval-2026-11-27.md) (3 runs per model), the [guided benchmark](../tests/benchmark/reports/guided-2026-11-25.md) (5 runs per approach, Sonnet) and the [WICK MCP reply sizes](../tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md) (measured with no model).
+* **Sources:** the [skill evaluation](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/skill-eval-2026-11-27.md) (3 runs per model), the [guided benchmark](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/guided-2026-11-25.md) (5 runs per approach, Sonnet) and the [WICK MCP reply sizes](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md) (measured with no model).
 
 ### What We Measured
 Two measurements back the claims about the skill. Both are small and indicative, not statistical:
-* **Token cost of the browsing tool** — [`agent-browser` vs Playwright MCP](../tests/benchmark/reports/guided-2026-11-25.md): the same 15-step journey, 5 runs each, with the agent given the steps in a prompt and the skill **not** used (it measures the browsing tools alone). `agent-browser` used about 35% fewer tokens (the same gap seen from the other side: Playwright MCP used about 53% more); it varies with page size and task length.
-* **The skill across models** — [skill evaluation](../tests/benchmark/reports/skill-eval-2026-11-27.md): the same purchase journey on a login-protected demo shop, 3 runs each on Haiku 5.5, Sonnet 5.5 and Opus 5.5, with the agent not told which route to take. All 9 runs chose Tier 2 + CLI and stated why, and found the same 33 audits with a correctly formatted report. Estimated cost per run (list prices): Haiku about $0.04, Sonnet about $0.36, Opus about $0.87, so the stronger models did not find more on this task. Haiku needed about twice the model calls. Limits: one page, only the Tier 2 route was exercised, the agents were told to read the skill file (automatic discovery was not tested), and costs are estimated from transcripts.
+* **Token cost of the browsing tool** — [`agent-browser` vs Playwright MCP](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/guided-2026-11-25.md): the same 15-step journey, 5 runs each, with the agent given the steps in a prompt and the skill **not** used (it measures the browsing tools alone). `agent-browser` used about 35% fewer tokens (the same gap seen from the other side: Playwright MCP used about 53% more); it varies with page size and task length.
+* **The skill across models** — [skill evaluation](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/skill-eval-2026-11-27.md): the same purchase journey on a login-protected demo shop, 3 runs each on Haiku 5.5, Sonnet 5.5 and Opus 5.5, with the agent not told which route to take. All 9 runs chose Tier 2 + CLI and stated why, and found the same 33 audits with a correctly formatted report. Estimated cost per run (list prices): Haiku about $0.04, Sonnet about $0.36, Opus about $0.87, so the stronger models did not find more on this task. Haiku needed about twice the model calls. Limits: one page, only the Tier 2 route was exercised, the agents were told to read the skill file (automatic discovery was not tested), and costs are estimated from transcripts.
+
+**Why the model barely changes the result.** The 55 audits are run by WICK-AG-Lens's own code, in its own browser, and that code is deterministic: the same page and journey give the same findings whichever model started the run, and no model can make it find more. The model does the work around the audit: it scouts the page and logs in (the largest share of the tokens on the CLI routes), turns what it saw into one WICK CLI command, reads a short summary of the saved report, and writes the final answer in the skill's format (about 5–14K output tokens). The skill fixes the route, the commands and the format, which leaves little room for a stronger model to do better. The differences we saw were in the scouting and driving: one Sonnet run forgot to press Enter, and one Haiku run wandered and took twice the steps. What the evaluation did not score is the quality of the written remediation advice, so "no difference" holds for what the tool finds, not for how well the answer is worded.
 
 ### Try the Skill on Your Own Site
 After installing the skill, ask your agent something like the following (replace the URL, login and journey with yours):
@@ -1134,7 +1136,7 @@ Each entry's `info` also says how reliable the audit's detection is:
 * `detection`: one of `"rule"` (a defined rule applied to the page's elements and attributes), `"pattern"` (a clear rule that relies on a fixed pattern such as a word list or an attribute, so it can miss variations) or `"best-effort"` (an approximation that can report false positives or miss real problems). Always present.
 * `detection_note`: the audit's known limit in plain text. Empty for `"rule"` audits.
 
-Treat findings from `"pattern"` and `"best-effort"` audits as candidates to confirm, and do not read an empty result from them as proof the page is clean. The same levels appear in the Detection column of the [audit tables](../README.md#audit-library--ruleset) and in the Chrome extension.
+Treat findings from `"pattern"` and `"best-effort"` audits as candidates to confirm, and do not read an empty result from them as proof the page is clean. The same levels appear in the Detection column of the [audit tables](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#audit-library--ruleset) and in the Chrome extension.
 
 ### 3. `audit_trail` (The Timeline Steps)
 An array of objects representing every state-change in the automated session. Each object in this array is referred to as a "step". 
@@ -1473,7 +1475,7 @@ Open `steps-report.json` in the [report viewer](#visual-html-report-viewer) to s
 
 **Behind a login, with every tool.** The package also ships a tiny sample server (`node samples/server.mjs`) that serves the same `steps-demo.html` publicly and behind a sign-in page. [docs/sample-journeys.md](docs/sample-journeys.md) runs that one journey with **no login and with each login method**, through the **CLI, WICK MCP and agent-browser**, so you can compare them side by side.
 
-The same pages are the base of the package's automated tests (see [`tests/README.md`](../tests/README.md) in the repository), which assert the exact findings of every step above.
+The same pages are the base of the package's automated tests (see [`tests/README.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/README.md) in the repository), which assert the exact findings of every step above.
 
 ---
 
@@ -1500,15 +1502,15 @@ The package ships a self-contained, offline viewer that turns the JSON output in
 
 When first opened, the viewer waits for a file (drag & drop area):
 
-![WICK-AG-Lens report viewer, empty state with the drag and drop area](./assets/images/report-viewer-empty.png)
+![WICK-AG-Lens report viewer, empty state with the drag and drop area](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-empty.png)
 
 Once a report is loaded, it shows the step timeline, severity filters, search and per-element details:
 
-![WICK-AG-Lens report viewer with an audit report loaded](./assets/images/report-viewer-loaded.png)
+![WICK-AG-Lens report viewer with an audit report loaded](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded.png)
 
 The viewer also has a dark theme (toggle it with the **Theme** button):
 
-![WICK-AG-Lens report viewer with an audit report loaded, dark theme](./assets/images/report-viewer-loaded-dark.png)
+![WICK-AG-Lens report viewer with an audit report loaded, dark theme](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded-dark.png)
 
 > Any file containing an `audit_trail` array is accepted.
 
@@ -1516,7 +1518,7 @@ The viewer also has a dark theme (toggle it with the **Theme** button):
 
 ## CLI & MCP Limitations & Technical Bounds
 
-*(For core DOM engine bounds shared across both environments, see [Shared Limitations & Technical Bounds](../README.md#shared-limitations--technical-bounds)).*
+*(For core DOM engine bounds shared across both environments, see [Shared Limitations & Technical Bounds](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#shared-limitations--technical-bounds)).*
 
 * **WAF Mitigation & Bot Sinkholes:** Because the CLI utilizes Headless Playwright, aggressive enterprise Web Application Firewalls (like Akamai or Cloudflare) may flag the automated session and serve a dummy 404 page. Overcoming this requires utilizing the State Injection feature (`-a` / `authState`) to pass pre-authenticated, human-verified cookies (or cookies exported from `agent-browser state save`).
 * **Synchronous Step Execution:** Unlike the visual extension which handles erratic, asynchronous human clicking via a persistent `750ms` debounce timer, the CLI executes interaction steps (`--step`) in a strictly synchronous, blocking pipeline. It will not execute Step 2 until Step 1 has fully settled and completed its accessibility delta-diff.

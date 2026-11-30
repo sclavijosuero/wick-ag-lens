@@ -24,7 +24,9 @@
     "test:ui": "playwright test --ui",
     "test:ui:all": "node tests/run-live.js --all --ui",
     "report": "playwright show-report",
-    "pack:tarball": "node build.js && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && npm pack ./cli --pack-destination ./dist"
+    "pack:tarball": "node build.js && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && npm pack ./cli --pack-destination ./dist",
+    "pack:extension": "node scripts/package-extension.js",
+    "release:check": "node scripts/release-check.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.40.1",
