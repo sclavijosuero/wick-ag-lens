@@ -82,6 +82,49 @@ More prompts: [docs/self-healing-prompts.md](../../cli/docs/self-healing-prompts
 
 **Starting over.** Stop the sandbox server (Ctrl+C), then run `node samples/broken-shop/sandbox.mjs` again: it deletes the copy and makes a new broken one. To reset without serving, add `--no-serve`. (If the old server is still running, the reset stops with a message, because a running server locks its folder on Windows.) To see what a run changed, use `git diff --no-index samples/broken-shop .heal-sandbox/broken-shop`.
 
+### Runbook: test the healer end to end
+
+Follow these steps to run the self-healing skill on the whole home page and check the result. Run 1 is optional.
+
+**Set up** (repo root):
+
+1. Install the skills. From a clone of this repo use `node build.js` then `node cli/index.js install-skill --all`; with the published package use `npx wick-ag-lens install-skill --all`. They are copied to `.claude/skills/` in the folder where you run the command (do not commit that copy).
+2. Start a fresh broken copy: `node samples/broken-shop/sandbox.mjs`. Leave it running on `http://127.0.0.1:4400`.
+3. Open a **new** Claude Code session in the repo, so it loads the skills. The audits run through `npx wick-ag-lens`; if npx offers to download the package, that is expected (answer `y`, or link the local package with `npm link` inside `cli/`).
+
+**Run 1 (optional): does the agent find the audit skill by itself?** Open a fresh session and ask for an audit only, with no skill named:
+
+```text
+Audit http://127.0.0.1:4400/ for accessibility with every available audit.
+```
+
+The agent should pick the read-only `wick-ag-lens` skill and say which route it chose. Nothing is edited, so you do not need to reset the copy. (The self-healing skill cannot be found this way on purpose: it only runs from its slash command.)
+
+**Run 2: the heal run.** Open a fresh session and paste:
+
+```text
+/wick-ag-lens-self-heal
+URL: http://127.0.0.1:4400/
+WCAG: all versions and levels (do not filter, run every audit)
+Only edit files under .heal-sandbox/broken-shop/ (shared files in partials/ are allowed, they are part of this copy).
+Do not ask me questions: if something needs a design or copy decision, do not change it and list it in your final message.
+```
+
+The skill should audit the page, print only the violations, read `references/guardrails.md` before editing, patch the files, re-run the same audit, stop after 2 to 3 attempts per finding, and end with a summary of what it fixed and what it escalated.
+
+**Check the result:**
+
+* Run `npx wick-ag-lens audit http://127.0.0.1:4400/ > after.json` and compare the findings with a run on the original (`samples/broken-shop` served on another port). Fixed findings should be gone, with no new ones.
+* Product photos have real descriptions; the coffee-beans image and the footer pixel have `alt=""`; the fern that already had `alt=""` is unchanged.
+* The header, footer and cart-drawer problems were fixed once, in `partials/`, and the fix shows on every page.
+* Nothing was hidden or removed to pass an audit (`display:none`, `aria-hidden`, deleted controls).
+* Low-contrast colours and generic link wording were either fixed sensibly or listed in the final message.
+* See everything it changed with `git diff --no-index samples/broken-shop .heal-sandbox/broken-shop`.
+
+**Run it again:** stop the server (Ctrl+C), run `node samples/broken-shop/sandbox.mjs` for a fresh broken copy, and open a new session.
+
+To heal a page behind the login, add a `Login:` line to the prompt, with the password in an environment variable (for example `A11Y_PASS`), never typed into the prompt. See [docs/self-healing-prompts.md](../../cli/docs/self-healing-prompts.md).
+
 ### What a good fix looks like here
 
 * **Real photos without `alt`** (backpack, headphones, sneakers, plant, coffee...): write alt text from the product name and what the photo shows.
