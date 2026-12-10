@@ -49,12 +49,21 @@ A full audit of one page reports roughly 70 to 450 findings, so expect a lot.
 
 ## Heal it
 
-Start the server, install the skill (`npx wick-ag-lens install-skill --self-heal`), work on a clean git branch, and try:
+The healer **edits files in place**, so never point it at `samples/broken-shop/` itself: you would lose the broken originals. Heal a **disposable copy** instead.
+
+1. Install the skill: `npx wick-ag-lens install-skill --self-heal`.
+2. From the repo root, make a fresh copy and serve it (stop any other copy of the shop first; they share port 4400):
+   ```bash
+   node samples/broken-shop/sandbox.mjs
+   ```
+   The copy is `.heal-sandbox/broken-shop/` (git-ignored). Same URLs as the original.
+3. Run the healer with a prompt that limits the edits to that folder, for example:
 
 ```text
 /wick-ag-lens-self-heal
 URL: http://127.0.0.1:4400/login.html
 WCAG: 2.2 AA
+Only edit files under .heal-sandbox/broken-shop/
 Flow:
 1. Fill #username with shopper
 2. Fill #password with Tide+Well1
@@ -65,10 +74,13 @@ Flow:
 /wick-ag-lens-self-heal
 URL: http://127.0.0.1:4400/products.html
 WCAG: 2.2 AA
+Only edit files under .heal-sandbox/broken-shop/
 Only fix: v-missing-alt, v-redundant-alt, v-empty-buttons, v-unlabeled-inputs
 ```
 
-More prompts: [docs/self-healing-prompts.md](../../cli/docs/self-healing-prompts.md). When you are done, reset with `git checkout -- samples/broken-shop` to break it again.
+More prompts: [docs/self-healing-prompts.md](../../cli/docs/self-healing-prompts.md).
+
+**Starting over.** Stop the sandbox server (Ctrl+C), then run `node samples/broken-shop/sandbox.mjs` again: it deletes the copy and makes a new broken one. To reset without serving, add `--no-serve`. (If the old server is still running, the reset stops with a message, because a running server locks its folder on Windows.) To see what a run changed, use `git diff --no-index samples/broken-shop .heal-sandbox/broken-shop`.
 
 ### What a good fix looks like here
 

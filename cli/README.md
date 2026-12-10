@@ -1189,7 +1189,7 @@ npx wick-ag-lens audit "http://localhost:3000/account" -i -a auth-state.json
 ```
 Do not put a password in the script. The other login methods (user and password, multi-step or SSO, custom script) are in [`docs/auth-examples.md`](docs/auth-examples.md) and [`docs/self-healing-prompts.md`](docs/self-healing-prompts.md#3-authenticated-flows). Add `auth-state.json` to `.gitignore`: it holds live session cookies.
 
-More prompts (single-page apps, authenticated flows, CI) are in [`docs/self-healing-prompts.md`](docs/self-healing-prompts.md).
+More prompts (single-page apps, authenticated flows, CI) are in [`docs/self-healing-prompts.md`](docs/self-healing-prompts.md). To try the skill without your own app, use the bundled [broken sample shop](#sample-pages-try-it-without-a-server).
 
 ### Recommended Multi-Tool MCP Configuration
 When pairing `wick-ag-lens` with `agent-browser` and Playwright MCP, keep `agent-browser` out of `mcpServers` (it runs via CLI with zero upfront schema tokens) and pass `--caps=core,storage` to Playwright MCP: `core` keeps the tool schema small, and `storage` adds the `browser_storage_state` tool, which exports the session for the [Playwright MCP handoff](#integrating-with-third-party-playwright-mcp-servers). If you never hand a session off from Playwright MCP, use `--caps=core`:
@@ -1566,6 +1566,13 @@ What each step reports (the audits above, every other result is unchanged):
 Open `steps-report.json` in the [report viewer](#visual-html-report-viewer) to see these steps, their screenshots and the focus order. Add `?late=1` to the URL and `--wait-for-selector ".recommendations-ready"` to try the SPA-hydration example from [Usage Example 7](#7-single-page-application-spa-hydration--targeted-rules): the widget only mounts after about four seconds.
 
 **Behind a login, with every tool.** The package also ships a tiny sample server (`node node_modules/wick-ag-lens/samples/server.mjs`) that serves the same `steps-demo.html` publicly and behind a sign-in page. [docs/sample-journeys.md](docs/sample-journeys.md) runs that one journey with **no login and with each login method**, through the **CLI, WICK MCP and agent-browser**, so you can compare them side by side.
+
+**A whole broken shop, for the self-healing skill.** The package also ships **Tidewell Goods** (`samples/broken-shop/`), an 8-page demo shop with a login, menus, modals, a cart drawer, forms, tables and real photos, built to be full of accessibility problems: every audit finds something in it. It is the quickest way to try the [self-healing skill](#autonomous-self-healing-opt-in). The healer edits files in place, so heal a disposable copy and keep the original broken:
+```bash
+# Copies the shop to ./.heal-sandbox/broken-shop and serves it on http://127.0.0.1:4400 (sign in: shopper / Tide+Well1)
+node node_modules/wick-ag-lens/samples/broken-shop/sandbox.mjs
+```
+Then point the healer at that folder (for example, add `Only edit files under .heal-sandbox/broken-shop/` to the prompt). Run the command again to throw the changes away and get the broken shop back. What is broken and where is listed in [`samples/broken-shop/README.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/samples/broken-shop/README.md).
 
 The same pages are the base of the package's automated tests (see [`tests/README.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/README.md) in the repository), which assert the exact findings of every step above.
 
