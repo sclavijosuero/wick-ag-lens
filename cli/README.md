@@ -1142,6 +1142,55 @@ Copy `SKILL.md` into your AI assistant's skills directory:
 * **Claude Code (Global):** `~/.claude/skills/wick-ag-lens/SKILL.md` (or `%USERPROFILE%\.claude\skills\wick-ag-lens\SKILL.md` on Windows)
 * **Project-Scoped (Claude Code / Cursor / Copilot / Codex):** `.claude/skills/wick-ag-lens/SKILL.md` or `.agents/skills/wick-ag-lens/SKILL.md`
 
+### Autonomous Self-Healing (Opt-In)
+
+The audit skill above is **read-only**: it reports violations and never edits your code. A second skill, **`wick-ag-lens-self-heal`**, goes one step further. It runs your interactive flow, reads the violations, patches the source components, and re-runs the audit until the diff is clean. Because it edits files, it is **opt-in** and only runs when you invoke it by name (`disable-model-invocation: true`).
+
+**Install it:**
+```bash
+npx wick-ag-lens install-skill --self-heal
+```
+Add `--global` to install it for your user instead of the current project, or `--all` to install both skills.
+
+**Run it** with the slash command. The workflow and CLI syntax already live in the skill, so the prompt only needs the URL, the WCAG scope and the flow:
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000
+WCAG: 2.2 AA
+Flow:
+1. Click the main navigation menu button
+2. Click the profile icon link
+3. Wait for the profile dropdown drawer to mount
+```
+
+**Run it headless** (scripts, CI) by adding a `package.json` script that calls Claude Code in print mode:
+```json
+{
+  "scripts": {
+    "a11y:heal": "claude -p \"/wick-ag-lens-self-heal URL: http://localhost:3000 | WCAG: 2.2 AA | Flow: click main nav -> click profile icon -> wait for profile dropdown\""
+  }
+}
+```
+```bash
+npm run a11y:heal
+```
+The target app must already be running at that URL. Review the resulting changes with `git diff` before committing: the skill patches your source files.
+
+**If the page is behind a login**, save the session once (a visible browser opens for 30 seconds, so you can sign in and clear MFA or a cookie banner), then reuse it in every run:
+```bash
+npx wick-ag-lens audit "http://localhost:3000/account" -i -a auth-state.json
+```
+```json
+{
+  "scripts": {
+    "a11y:heal": "claude -p \"/wick-ag-lens-self-heal URL: http://localhost:3000/account | WCAG: 2.2 AA | Session: reuse auth-state.json (-a) | Flow: click Billing tab -> wait for invoice table\""
+  }
+}
+```
+Do not put a password in the script. The other login methods (user and password, multi-step or SSO, custom script) are in [`docs/auth-examples.md`](docs/auth-examples.md) and [`docs/self-healing-prompts.md`](docs/self-healing-prompts.md#3-authenticated-flows). Add `auth-state.json` to `.gitignore`: it holds live session cookies.
+
+More prompts (single-page apps, authenticated flows, CI) are in [`docs/self-healing-prompts.md`](docs/self-healing-prompts.md).
+
 ### Recommended Multi-Tool MCP Configuration
 When pairing `wick-ag-lens` with `agent-browser` and Playwright MCP, keep `agent-browser` out of `mcpServers` (it runs via CLI with zero upfront schema tokens) and pass `--caps=core,storage` to Playwright MCP: `core` keeps the tool schema small, and `storage` adds the `browser_storage_state` tool, which exports the session for the [Playwright MCP handoff](#integrating-with-third-party-playwright-mcp-servers). If you never hand a session off from Playwright MCP, use `--caps=core`:
 ```json

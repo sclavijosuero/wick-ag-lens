@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My account | Tidewell Goods</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+{{header}}
+
+<main class="section">
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <img src="images/deco-fern.jpg" width="64" height="64" style="border-radius:50%;object-fit:cover">
+        <div>
+          <h1>Welcome back, Sam</h1>
+          <p class="muted">Member since March 2024</p>
+        </div>
+      </div>
+      <form action="/logout" method="post"><button class="btn btn-ghost" id="logout-btn" type="submit">Sign out</button></form>
+    </div>
+
+    <h3>Loyalty points</h3>
+    <progress value="720" max="1000"></progress>
+    <p class="hint">720 of 1,000 points to your next reward.</p>
+
+    <div class="tabs" role="tablist" style="margin-top:24px">
+      <button class="tab active" role="tab" aria-selected="true" onclick="selectTab(this,'tab-orders')">Orders</button>
+      <button class="tab" role="tab" onclick="selectTab(this,'tab-profile')">Profile</button>
+      <button class="tab" role="tab" onclick="selectTab(this,'tab-settings')">Settings</button>
+    </div>
+
+    <div class="panel active" id="tab-orders" role="tabpanel">
+      <h2>Recent orders</h2>
+      <table>
+        <tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th></th></tr>
+        <tr>
+          <td>#10482</td><td>12 Nov 2026</td>
+          <td><img src="images/product-bottle.jpg" width="40" height="40" style="object-fit:cover"> Steel Water Bottle Duo</td>
+          <td>$38.00</td><td style="color:#9aa5b1">Delivered</td><td><a href="#">View</a></td>
+        </tr>
+        <tr>
+          <td>#10377</td><td>29 Oct 2026</td>
+          <td><img src="images/product-coffee.jpg" width="40" height="40" style="object-fit:cover" alt="photo of coffee beans"> Single-Origin Coffee Sampler</td>
+          <td>$34.00</td><td style="color:#9aa5b1">Delivered</td><td><a href="#">View</a></td>
+        </tr>
+        <tr>
+          <td>#10215</td><td>3 Oct 2026</td>
+          <td><img src="images/product-headphones.jpg" width="40" height="40" style="object-fit:cover"> Studio Headphones</td>
+          <td>$89.00</td><td style="color:#9aa5b1">Returned</td><td><a href="#">View</a></td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="panel" id="tab-profile" role="tabpanel">
+      <h2>Your details</h2>
+      <form action="/profile" method="post" style="max-width:520px">
+        <div class="field">
+          <label for="member-id">Member number</label>
+          <input id="member-id" type="text" value="TW-0048213" readonly>
+        </div>
+        <div class="field">
+          <input id="first-name" type="text" name="first" value="Sam" autocomplete="first-name">
+        </div>
+        <div class="field">
+          <input id="last-name" type="text" name="last" value="Rivera" autocomplete="family-name">
+        </div>
+        <div class="field">
+          <input id="phone" type="tel" name="phone" placeholder="Phone number" autocomplete="phone">
+        </div>
+        <div class="field">
+          <select id="country" name="country">
+            <option>United States</option>
+            <option>Canada</option>
+            <option>Mexico</option>
+          </select>
+        </div>
+        <fieldset>
+          <p><input type="checkbox" checked> Order updates by email</p>
+          <p><input type="checkbox"> Weekly offers</p>
+        </fieldset>
+        <button class="btn" type="submit">Save changes</button>
+      </form>
+    </div>
+
+    <div class="panel" id="tab-settings" role="tabpanel">
+      <h2>Settings</h2>
+      <p><span class="switch on" role="switch" onclick="flip(this)"></span> Email notifications</p>
+      <p><span class="switch" role="switch" onclick="flip(this)"></span> Two-step sign in</p>
+      <p><span class="switch on" role="switch" aria-checked="true" aria-labelledby="dark-label-missing" onclick="flip(this)"></span> Use my saved address at checkout</p>
+      <p><button class="btn btn-ghost" aria-pressed="false" onclick="flip(this)">Compact view</button></p>
+      <hr>
+      <h2>Danger zone</h2>
+      <button class="btn" style="background:#c0392b" aria-haspopup="dialog" onclick="openModal('club-modal')">Delete my account</button>
+    </div>
+  </div>
+</main>
+
+{{footer}}
+{{overlays}}
+<script src="js/app.js"></script>
+</body>
+</html>

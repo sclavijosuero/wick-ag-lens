@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout | Tidewell Goods</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+{{header}}
+
+<main class="section">
+  <div class="wrap">
+    <h1>Checkout</h1>
+    <p class="hint">Demo only. Do not enter real payment details; the form sends nothing anywhere.</p>
+
+    <div class="grid" style="grid-template-columns: 1.4fr 1fr; align-items:start">
+
+      <form id="checkout-form" action="/checkout" method="post">
+
+        <h3>1. Contact</h3>
+        <div class="field">
+          <input id="email" type="email" name="email" placeholder="Email address" autocomplete="email">
+        </div>
+        <p><input type="checkbox" name="news"> Email me about offers</p>
+
+        <h3>2. Shipping address</h3>
+        <fieldset>
+          <div class="field"><input id="ship-first" type="text" name="first" placeholder="First name" autocomplete="given-name" required></div>
+          <div class="field"><input id="ship-last" type="text" name="last" placeholder="Last name" autocomplete="family-name" required></div>
+          <div class="field"><input id="ship-address" type="text" name="address" placeholder="Street address" autocomplete="street"></div>
+          <div class="field"><input id="ship-city" type="text" name="city" placeholder="City" autocomplete="address-level2"></div>
+          <div class="field"><input id="ship-zip" type="text" name="zip" placeholder="ZIP code" autocomplete="zip"></div>
+          <div class="field">
+            <select id="ship-country" name="country">
+              <option>United States</option>
+              <option>Canada</option>
+            </select>
+          </div>
+        </fieldset>
+
+        <h3>3. Delivery</h3>
+        <fieldset>
+          <p><input type="radio" name="delivery" value="standard" checked> Standard, 3 to 5 days (free)</p>
+          <p><input type="radio" name="delivery" value="express"> Express, 1 to 2 days ($12.00)</p>
+          <p><input type="radio" name="delivery" value="pickup"> Pick up in store (free)</p>
+        </fieldset>
+
+        <h3>4. Payment</h3>
+        <fieldset>
+          <div class="field">
+            <input id="card" type="text" name="card" placeholder="Card number" autocomplete="cc-num" aria-invalid="true" aria-describedby="card-error">
+            <span class="error-msg">Enter a valid card number.</span>
+          </div>
+          <div class="row">
+            <div class="field" style="flex:1"><input id="card" type="text" name="exp" placeholder="MM / YY" autocomplete="cc-exp"></div>
+            <div class="field" style="flex:1"><input id="cvc" type="text" name="cvc" placeholder="Security code" autocomplete="cc-csc"></div>
+          </div>
+          <div class="field"><input id="card-name" type="text" name="cardname" placeholder="Name on card" autocomplete="cc-name"></div>
+        </fieldset>
+
+        <p><input type="checkbox" id="terms" aria-describedby="terms-note"> I have read and accept the terms of sale.</p>
+
+        <div id="place-order" class="btn btn-accent" onclick="document.getElementById('checkout-form').submit()">Place order</div>
+        <a href="#" onclick="showToast('Your cart was saved'); return false;" style="margin-left:12px">Save for later</a>
+      </form>
+
+      <aside>
+        <h3>Order summary</h3>
+        <table>
+          <tr><td>Steel Water Bottle Duo</td><td>$38.00</td></tr>
+          <tr><td>Single-Origin Coffee Sampler</td><td>$34.00</td></tr>
+          <tr><td>Shipping</td><td>Free</td></tr>
+          <tr><td><strong>Total</strong></td><td><input id="order-total" type="text" value="$72.00" readonly style="width:90px"></td></tr>
+        </table>
+        <div class="row" style="margin-top:12px">
+          <input id="promo" type="text" placeholder="Promo code" style="flex:1">
+          <div class="btn btn-ghost btn-tiny" onclick="showToast('That code is not valid')">Apply</div>
+        </div>
+        <p class="fine-print" style="margin-top:12px">Taxes are calculated after you enter your address.</p>
+        <img src="images/product-bottle.jpg" width="120" style="margin-top:12px;border-radius:8px">
+      </aside>
+    </div>
+  </div>
+</main>
+
+{{footer}}
+{{overlays}}
+<script src="js/app.js"></script>
+</body>
+</html>

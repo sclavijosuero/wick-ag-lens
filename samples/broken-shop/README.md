@@ -1,0 +1,115 @@
+# Tidewell Goods: a deliberately broken online shop
+
+A small, working demo shop that is **full of accessibility problems on purpose**. Use it to try `wick-ag-lens` on a realistic multi-page site (login, menus, modals, drawers, forms, tables, real photos) and to run the **self-healing skill** against something that has plenty to fix.
+
+> Nothing here is for sale and no real data is used. The demo account is a made-up one.
+
+## Run it
+
+No install needed (Node 18+):
+
+```bash
+node samples/broken-shop/server.mjs        # http://127.0.0.1:4400   (port: BROKEN_SHOP_PORT)
+```
+
+Sign in with **`shopper`** / **`Tide+Well1`**.
+
+| Page | URL | Needs login |
+| :-- | :-- | :-- |
+| Home | `/` | no |
+| Products | `/products.html` | no |
+| Product detail | `/product.html` | no |
+| Contact | `/contact.html` | no |
+| Help centre | `/help.html` | no |
+| Sign in | `/login.html` | no |
+| My account | `/account.html` | **yes** |
+| Checkout | `/checkout.html` | **yes** |
+
+Pages use `{{header}}`, `{{footer}}` and `{{overlays}}` placeholders that the server fills from `partials/`. Those three files are **shared components**: fixing one fixes every page that uses it (and breaking one breaks them all), which is also a good test of the skill's "shared component" guardrail.
+
+## Audit it
+
+```bash
+# A public page
+npx wick-ag-lens audit http://127.0.0.1:4400/products.html > report.json
+
+# A protected page: log in first (the login is not part of the report)
+npx wick-ag-lens audit http://127.0.0.1:4400/account.html \
+  --login-url http://127.0.0.1:4400/login.html -u shopper -p 'Tide+Well1' > report.json
+
+# Log in through the UI as a journey (steps are recorded and diffed)
+npx wick-ag-lens audit http://127.0.0.1:4400/login.html \
+  --step "fill::#username::shopper" --step "fill::#password::Tide+Well1" --step "click::#login-submit" > report.json
+
+# Include the focus order map (it only runs when you ask for it)
+npx wick-ag-lens audit http://127.0.0.1:4400/ --audits i-focus-order > report.json
+```
+
+A full audit of one page reports roughly 70 to 450 findings, so expect a lot.
+
+## Heal it
+
+Start the server, install the skill (`npx wick-ag-lens install-skill --self-heal`), work on a clean git branch, and try:
+
+```text
+/wick-ag-lens-self-heal
+URL: http://127.0.0.1:4400/login.html
+WCAG: 2.2 AA
+Flow:
+1. Fill #username with shopper
+2. Fill #password with Tide+Well1
+3. Click #login-submit
+```
+
+```text
+/wick-ag-lens-self-heal
+URL: http://127.0.0.1:4400/products.html
+WCAG: 2.2 AA
+Only fix: v-missing-alt, v-redundant-alt, v-empty-buttons, v-unlabeled-inputs
+```
+
+More prompts: [docs/self-healing-prompts.md](../../cli/docs/self-healing-prompts.md). When you are done, reset with `git checkout -- samples/broken-shop` to break it again.
+
+### What a good fix looks like here
+
+* **Real photos without `alt`** (backpack, headphones, sneakers, plant, coffee...): write alt text from the product name and what the photo shows.
+* **Purely decorative images** (the coffee-beans and fern fillers on the home, login, products and contact pages, and the footer 1x1 pixel): the right fix is `alt=""`, not a description. A 1x1 tracking pixel also gets `alt=""` (WCAG 1.1.1, technique H67). Do not use a placeholder alt such as "image" (failure F39).
+* **Profile pictures** (the account page and the two reviews on the product page): these reuse the fern and wood photos as stand-ins. A short alt such as the person's name, or `alt=""` if the name is written next to the picture, are both defensible, so this is a judgment call.
+* **Already correct, leave alone:** the fern in the home page story banner has `alt=""`. Changing it would be a regression.
+* **Do not "fix" by hiding.** Removing a broken control or adding `display:none` / `aria-hidden` to silence an audit is not a fix (see the skill's guardrails).
+* **Keep the ids the flows use** (`#username`, `#password`, `#login-submit`, `#place-order`, `#add-btn`, `#qty`...) and the visible text.
+* Some findings need a human decision (low-contrast brand colours, ambiguous link wording): the skill should escalate those instead of guessing.
+
+## What is broken, and where
+
+Every audit in the catalogue (55) has at least one finding in this site. The counts are from a full audit of the pages; shared header, footer and overlays repeat on most pages.
+
+| Audit | Where to look |
+| :-- | :-- |
+| **Missing alt** (`v-missing-alt`), **redundant alt** (`v-redundant-alt`), `i-image-alts` | Product photos on `/` and `/products.html`, thumbnails on `/product.html`, the cart drawer, the orders table, the footer pixel (reported separately as a "Tracking Pixel"; `alt=""` clears it). Redundant: `alt="photo of a watch"`, `alt="image"`, `alt="picture of a notebook"`, `alt="IMG_2043.jpg"` |
+| `v-svg-accessible` | Header icons, logo, rating stars, feature icons, social links |
+| `v-empty-buttons`, `v-empty-links` | Menu, search, cart, wishlist, carousel arrows, modal close, social sign-in, icon-only links |
+| `v-unlabeled-inputs`, `v-placeholder-label` | Header search, newsletter, filters, checkout, profile, contact, login |
+| `v-autocomplete-invalid` | `usrname`, `new-password current-password`, `cc-num`, `zip`, `phone`, `mail`, `street`... |
+| `v-suspicious-links`, `v-generic-link`, `v-unwarned-window` (and `i-warned-window`) | `href="#"` and `javascript:` links used as buttons; "Click here", "Read more", "Learn more"; `target="_blank"` with and without a warning |
+| `v-unfocusable`, `v-tabindex`, `v-accesskey`, `v-disabled-focus` | `div`/`span` with `onclick`; `tabindex` 1, 2, 5; `accesskey` on search, contact, add to cart; `outline: none` in `css/styles.css` |
+| `v-duplicate-id`, `v-broken-aria-ref`, `v-prohibited-names`, `v-label-in-name` | Repeated `id="qty"`, `id="add-btn"`, `id="card"`; `aria-controls` / `aria-labelledby` / `aria-describedby` to ids that do not exist; `role="presentation"` with a label; `aria-label="Buy"` on "Add to cart" |
+| `v-aria-hidden-focus`, `v-aria-invalid` | The promo bar and the cart drawer (`aria-hidden="true"` with links and buttons inside); `aria-invalid="true"` shown permanently on login, contact and checkout fields |
+| `v-text-contrast` | Hero text, prices, badges, hints, footer, white on yellow button, pale ghost button, toast |
+| `v-heading-errors`, `i-valid-headings` | `h1` then `h3`/`h4`; headings made from `div.section-title`, `div.heading`, `p.heading` |
+| `v-doc-title`, `v-page-encoding`, `i-language`, `i-landmarks` | No title on `/contact.html`; empty title, no `lang`, and a non-UTF-8 charset on `/help.html`; no `lang` on `/login.html`; no `<main>` on `/`; two `<main>` on `/products.html`; no landmarks on `/login.html` |
+| `v-autoplay-media`, `v-uncaptioned-video`, `i-captioned-video` | Hero video on `/`; audio on `/help.html`; a captioned video on `/help.html` for contrast |
+| `i-tables`, `i-lists`, `i-fieldsets`, `i-iframes`, `i-touch-targets`, `i-readonly-fields` | Tables without headers (and one good one with `<caption>`); lists; fieldsets without a legend; iframes with and without a `title`; tiny buttons; read-only member and total fields |
+| `i-aria-*` (roles, roledescription, expanded, pressed, haspopup, controls, owns, details, setsize, live, value, required), `i-field-desc`, `i-tabindex-all`, `i-accessible-name` | Menus, tabs, accordions, switches, the carousel, the "Top picks" listbox, the progress bars and slider, the toast |
+| `i-focus-order` | Run with `--audits i-focus-order` |
+
+### Things that are broken but not audited
+
+Some problems are not caught by an automated audit and make good manual or agent checks: the widgets never move focus, trap it, or close on Escape; `aria-expanded`, `aria-pressed` and `aria-selected` never change when you use them; the cart drawer is "closed" off-screen but still reachable by keyboard; the tabs have no arrow-key support.
+
+## Notes
+
+* **Videos and audio have no media files on purpose** (a poster image only) to keep the repo small. The audits look at the elements, not the media.
+* **Images** are small copies of freely licensed photos from Wikimedia Commons. Authors and licences are in [IMAGE-CREDITS.md](IMAGE-CREDITS.md).
+* `help.html` is served as `iso-8859-1` on purpose. Keep it ASCII only.
+* The folder is copied into `cli/samples/` by `node build.js` and ships with the npm package.

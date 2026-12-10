@@ -1,0 +1,224 @@
+# Self-healing prompt library
+
+Ready-to-paste prompts for the opt-in **`wick-ag-lens-self-heal`** skill. The skill runs your flow, finds WCAG violations, **edits your source files** to fix them, and re-audits to confirm. For install and an overview, see [Autonomous Self-Healing](../README.md#autonomous-self-healing-opt-in).
+
+**Before you start**
+
+1. Install the skill: `npx wick-ag-lens install-skill --self-heal` (add `--global` for all projects).
+2. Start your app, so the URL answers.
+3. Work on a clean git branch. The skill patches files; `git diff` is your review.
+
+The skill is slash-command only (`disable-model-invocation: true`), so every prompt starts with `/wick-ag-lens-self-heal`. The workflow, CLI syntax and patching rules are already in the skill, so a prompt only needs the **URL**, the **WCAG scope** and the **flow**.
+
+## Contents
+
+1. [The prompt shape](#1-the-prompt-shape)
+2. [Single-page app flows](#2-single-page-app-flows)
+3. [Authenticated flows](#3-authenticated-flows)
+4. [Focused fixes and scoping](#4-focused-fixes-and-scoping)
+5. [Headless and CI](#5-headless-and-ci)
+6. [Tips](#6-tips)
+
+---
+
+## 1. The prompt shape
+
+```text
+/wick-ag-lens-self-heal
+URL: <where the app is running>
+WCAG: <version> <level>        e.g. 2.2 AA, or 2.1 A,AA
+Flow:
+1. <what to click, type or wait for>
+2. ...
+```
+
+* **Flow** steps are plain English. The skill turns them into `--step` actions: `click`, `fill`, `select`, `hover`, `press` and `wait`. Name elements by something stable (an `id`, a `data-testid`, a visible label) to help it find the right selector.
+* Leave **Flow** out to audit only the page as it loads.
+
+---
+
+## 2. Single-page app flows
+
+**Navigation menu and a dropdown that mounts later**
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000
+WCAG: 2.2 AA
+Flow:
+1. Click the main navigation menu button
+2. Click the profile icon link
+3. Wait for the profile dropdown drawer to mount
+```
+
+**A modal: open it, check focus, close it**
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000/settings
+WCAG: 2.1 A,AA
+Flow:
+1. Click the "Account settings" button
+2. Wait for the dialog to appear
+3. Press Tab twice, then Escape
+```
+
+**A form with validation errors**
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000/signup
+WCAG: 2.2 AA
+Flow:
+1. Click Submit with every field empty
+2. Wait for the error messages
+3. Fill the email field with "not-an-email"
+4. Press Enter in the email field
+```
+
+**A route change after a click** (the skill audits again after each step, so what a new view adds is attributed to the step that caused it)
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000
+WCAG: 2.2 AA
+Flow:
+1. Click the "Pricing" link
+2. Wait for the pricing table
+3. Select "Annual" in the billing dropdown
+```
+
+---
+
+## 3. Authenticated flows
+
+> **Never put a real password in a prompt, a script or a committed file.** A prompt is stored in your session history. Use a **saved session** (below) or an environment variable your shell expands.
+
+**Best option: log in once, reuse the saved session.** Capture it once with a person present (handles MFA and cookie banners), then every heal run reuses it:
+
+```bash
+npx wick-ag-lens audit "http://localhost:3000/account" -i -a auth-state.json
+```
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000/account
+WCAG: 2.2 AA
+Session: reuse the saved login in auth-state.json (the CLI's -a option)
+Flow:
+1. Click the "Billing" tab
+2. Wait for the invoice table
+```
+
+**A standard login page** (user, password, submit button; the CLI's `--login-url`, `-u`, `-p`):
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000/dashboard
+WCAG: 2.1 A,AA
+Login: page http://localhost:3000/login, user qa-user@example.test, password from the environment variable A11Y_PASS
+Flow:
+1. Click the "Reports" menu item
+```
+
+**A multi-step or SSO login** (several fields, a second screen, an identity provider): describe the screens, or point the skill at a script:
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000/portal
+WCAG: 2.2 AA
+Login: use the custom login script ./scripts/a11y-login.mjs (the CLI's --auth-script)
+Flow:
+1. Click the "Claims" tab
+```
+
+More login methods, side by side, are in [auth-examples.md](auth-examples.md).
+
+---
+
+## 4. Focused fixes and scoping
+
+**Only certain audits**
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000
+WCAG: 2.2 AA
+Only fix these audits: v-empty-buttons, v-missing-alt, v-unlabeled-inputs
+```
+
+List the available audit ids with `npx wick-ag-lens audits`.
+
+**Report the plan first, change nothing yet**
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000
+WCAG: 2.2 AA
+Do not edit any file yet. Run the audit, then list each violation with the source file you would change and the fix.
+```
+
+**Keep the blast radius small**
+
+```text
+/wick-ag-lens-self-heal
+URL: http://localhost:3000
+WCAG: 2.2 AA
+Only edit files under src/pages/checkout/. Ask me before changing any shared component.
+```
+
+For a **read-only** audit with no edits, use the other skill instead: `/wick-ag-lens` (installed by `npx wick-ag-lens install-skill`).
+
+---
+
+## 5. Headless and CI
+
+**A `package.json` script** (one command, no prompt to type):
+
+```json
+{
+  "scripts": {
+    "a11y:heal": "claude -p \"/wick-ag-lens-self-heal URL: http://localhost:3000 | WCAG: 2.2 AA | Flow: click main nav -> click profile icon -> wait for profile dropdown\""
+  }
+}
+```
+
+```bash
+npm run a11y:heal
+```
+
+**A prompt kept in a file**, so the whole team runs the same flow ([`samples/prompts/self-heal-flow.md`](../samples/prompts/self-heal-flow.md) is a template):
+
+```bash
+claude -p "$(cat a11y/heal-flow.md)"
+```
+
+or piped:
+
+```bash
+cat a11y/heal-flow.md | claude -p
+```
+
+**Running without a person at the keyboard.** In print mode (`-p`) nobody can approve prompts, so Claude Code needs permission up front. Allow only what the skill needs, and nothing broader:
+
+* run the `wick-ag-lens` CLI, and a script that prints violations;
+* read files and edit source files.
+
+See Claude Code's `--allowedTools` and `--permission-mode` options (`claude --help`) and your own organization's rules before enabling edits in unattended runs.
+
+**Recommended CI pattern: heal on a branch, review as a pull request.** Do not let a pipeline commit to `main`.
+
+1. Start the app in the background and wait until the URL answers.
+2. Run the heal prompt on a fresh branch.
+3. If `git diff --quiet` is false, push the branch and open a pull request for a person to review.
+4. Keep a separate, **read-only** audit (`npx wick-ag-lens audit ...`) as the gate that fails the build.
+
+---
+
+## 6. Tips
+
+* **Re-run to confirm.** The skill re-audits after patching and stops after 2–3 attempts per finding, reporting anything it could not fix safely.
+* **It will not do everything.** Contrast fixes without a design token, ambiguous link text, and descriptive `alt` text for charts or editorial images are escalated to you in its final message instead of guessed. See the skill's `references/guardrails.md`.
+* **"Needs confirmation" audits.** Some audits are pattern or best-effort checks. Treat their findings as candidates and check the page yourself.
+* **Cost.** The skill never loads the full report into the conversation; it prints only the violations. A bigger flow costs more because each step is audited.
+* **Review every change.** `git diff` after each run. The patches are meant to be minimal and semantic (labels, names, roles), but you own what you merge.

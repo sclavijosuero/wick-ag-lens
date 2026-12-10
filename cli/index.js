@@ -2,6 +2,12 @@
 import { Command } from 'commander';
 import { WICKScanner } from './scanner.js';
 import catalog from './audit-catalog.cjs';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const program = new Command();
 
@@ -146,6 +152,33 @@ program.command('audits')
       }
       const audits = catalog.listAudits({ ids, details: Boolean(options.details) });
       console.log(options.json ? JSON.stringify(audits, null, 2) : catalog.formatTable(audits, { details: Boolean(options.details) }));
+  });
+
+program.command('install-skill')
+  .description('Copy the bundled agent skill(s) into .claude/skills/ (default: the read-only audit skill)')
+  .option('--self-heal', 'Install only the opt-in autonomous self-healing skill (it edits source files)')
+  .option('--all', 'Install both the read-only audit skill and the self-healing skill')
+  .option('-g, --global', 'Install to ~/.claude/skills/ instead of the current project')
+  .action((options) => {
+      const names = options.all
+          ? ['wick-ag-lens', 'wick-ag-lens-self-heal']
+          : options.selfHeal ? ['wick-ag-lens-self-heal'] : ['wick-ag-lens'];
+      const targetRoot = options.global
+          ? path.join(os.homedir(), '.claude', 'skills')
+          : path.join(process.cwd(), '.claude', 'skills');
+      for (const name of names) {
+          const src = path.join(__dirname, 'skills', name);
+          if (!fs.existsSync(src)) {
+              console.error(`Skill not found in this package: ${src}`);
+              process.exit(1);
+          }
+      }
+      for (const name of names) {
+          const dest = path.join(targetRoot, name);
+          fs.mkdirSync(targetRoot, { recursive: true });
+          fs.cpSync(path.join(__dirname, 'skills', name), dest, { recursive: true, force: true });
+          console.log(`Installed ${name} -> ${dest}`);
+      }
   });
 
 program.parse();
