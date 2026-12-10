@@ -1,6 +1,6 @@
 {
   "name": "wick-ag-lens",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Headless Accessibility Inspector & MCP Server",
   "type": "module",
   "author": "Sebastian Clavijo Suero",

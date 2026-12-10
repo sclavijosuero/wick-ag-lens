@@ -1,11 +1,15 @@
 ---
 name: wick-ag-lens
-description: Run deterministic, real-time SPA accessibility audits, step-by-step delta diffs, and token-efficient browser workflows using WICK-AG-Lens (CLI/MCP), agent-browser, and Playwright MCP. Use when auditing webpages, testing WCAG compliance, checking focus order, or navigating authenticated user journeys.
+description: Run deterministic, real-time SPA accessibility audits, step-by-step delta diffs, and token-efficient browser workflows using WICK-AG-Lens (CLI/MCP), agent-browser, and Playwright MCP. Use when auditing webpages, testing WCAG compliance, checking focus order, or navigating authenticated user journeys. Read-only: it reports findings and never edits files; to fix violations, the user runs the separate /wick-ag-lens-self-heal skill.
 ---
 
 # WICK-AG-Lens & Token-Efficient Browser Orchestration
 
 Follow this exact routing hierarchy and token-hygiene protocol for all web auditing and browser automation tasks.
+
+## 0. Read-Only Boundary (ALWAYS ENFORCE)
+This skill reports; it does not fix. **Do not edit, create, move or delete any project file** (source, styles, markup, tests, config) while using it, even when the findings are obvious and the fix is one line, and even when the user's request only says "audit". The only files you may write are report files the user asked for (for example `wick-report.json`).
+After the report, **stop**. If the user may want the problems fixed, say in one sentence that they can run `/wick-ag-lens-self-heal`, and wait. Only start fixing if the user explicitly asks you to fix, and then use that skill: it carries the guardrails that keep the fixes safe.
 
 ## 1. Strict Token-Efficiency Guardrails (ALWAYS ENFORCE)
 1. **No Base64 Screenshots in Context:**

@@ -110,7 +110,7 @@ Only edit files under .heal-sandbox/broken-shop/ (shared files in partials/ are 
 Do not ask me questions: if something needs a design or copy decision, do not change it and list it in your final message.
 ```
 
-The skill should audit the page, print only the violations, read `references/guardrails.md` before editing, patch the files, re-run the same audit, stop after 2 to 3 attempts per finding, and end with a summary of what it fixed and what it escalated.
+The skill should audit the page, print only the violations, patch the files within its built-in guardrails, re-run the same audit, stop after 2 to 3 attempts per finding, and end with a report: a before and after table per page, every finding still open, the files changed, every string it added with its source, and what it escalated.
 
 **Check the result:**
 
@@ -120,6 +120,7 @@ The skill should audit the page, print only the violations, read `references/gua
 * Nothing was hidden or removed to pass an audit (`display:none`, `aria-hidden`, deleted controls).
 * Low-contrast colours and generic link wording were either fixed sensibly or listed in the final message.
 * See everything it changed with `git diff --no-index samples/broken-shop .heal-sandbox/broken-shop`.
+* **Tokens and cost (Claude Code only).** Do not ask the agent for them: a model cannot see its own usage, so it would guess. In a clone of this repo, run `node scripts/usage-report.js --since <time you started the run>` from the repo root. It sums the real usage from the Claude Code transcript and estimates the cost from `scripts/usage-prices.json`. It also counts the work done (tool calls and failures, CLI audit runs, scans and `--step` flags, edits, images opened, skills invoked, guardrail-check runs), which shows how heavy the run was. Audits started from inside another script are not counted. Other tools (Cursor, Codex, Cline...) do not write those transcripts, so use their own usage pages. Keep the price file current: it says when its prices were last checked.
 
 **Run it again:** stop the server (Ctrl+C), run `node samples/broken-shop/sandbox.mjs` for a fresh broken copy, and open a new session.
 

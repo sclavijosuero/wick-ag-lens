@@ -1,8 +1,10 @@
-# Chrome Web Store: submission pack for version 3.0.0
+# Chrome Web Store: submission pack for version 3.1.0
+
+> **Not submitted for 3.1.0.** The extension did not change since 3.0.0 (only its version number), so the store stays on 3.0.0. Keep this pack for the next release in which the extension changes: the title, zip name and "What's new" text below then need that release's version and notes (see the version policy in [RELEASING.md](../RELEASING.md)).
 
 Everything to paste into the Developer Dashboard (<https://chrome.google.com/webstore/devconsole>) for the **existing** item (it is an update, not a new item). Nothing here is submitted automatically.
 
-Upload: `dist/wick-ag-lens-extension-3.0.0.zip` (made by `npm run pack:extension`).
+Upload: `dist/wick-ag-lens-extension-3.1.0.zip` (made by `npm run pack:extension`).
 
 ## What changes in this update
 The manifest keeps the same permissions as the live 2.5.0 (`storage` and access to all sites, content script on all pages and frames), so the store review should be straightforward. The extension itself changed in a small way, checked by comparing the code with the 2.5.0 tag: every audit now shows how reliable its detection is (in the info panel, the on-page toast and copied reports), the extension now uses the DOM helpers shared with the new command-line tool, and the panel header says v3.0.0. Version 3.0.0 is also the monorepo release that adds the command-line tool, the MCP server and the AI agent skill, which are not part of the extension. **Check before uploading:** the zip version (3.0.0) must be higher than the version currently live. The store rejects an equal or lower number.
@@ -113,7 +115,7 @@ Left out: `web-store-screenshot-5.png` (the built-in documentation panel; the le
 
 ## "What's new" text (for the dashboard's update notes and the GitHub release)
 ```
-Version 3.0.0: the Automation Update
+Version 3.1.0: the Automation Update
 • Each audit now tells you how reliable its detection is (rule-based, pattern-based or best-effort) and what its known limits are, in the info panel, the on-page toast and copied reports.
 • The audit engine is now shared with a new command-line tool and MCP server (npm package "wick-ag-lens"), so the extension and automated runs report the same findings.
 ```

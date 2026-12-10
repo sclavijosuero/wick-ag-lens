@@ -26,7 +26,7 @@ const parseStep = (raw) => {
 program
   .name('wick-ag-lens')
   .description('Headless CLI for WICK-AG-Lens with Hierarchical Action-State Timeline')
-  .version('3.0.0');
+  .version('3.1.0');
 
 program.command('audit <url>')
   .description('Run an accessibility baseline audit against a URL')

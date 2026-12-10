@@ -15,7 +15,7 @@ function assertKnownAudits(ids) {
 
 const server = new McpServer({
   name: "wick-ag-lens-mcp",
-  version: "3.0.0",
+  version: "3.1.0",
 });
 
 // Maintain a single active scanner instance for the AI's session
