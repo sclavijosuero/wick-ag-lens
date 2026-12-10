@@ -1152,6 +1152,8 @@ npx wick-ag-lens install-skill --self-heal
 ```
 Add `--global` to install it for your user instead of the current project, or `--all` to install both skills.
 
+The skills are copied to `.claude/skills/` in the folder where you run the command, and that folder is not git-ignored by default, so they show up as untracked files. Commit them if you want your whole team to get the skills when they pull (the self-healing skill still only runs when someone types its slash command). Otherwise add `.claude/skills/` to your `.gitignore` and let each person run the command, or use `--global` to install into `~/.claude/skills/`, outside any project.
+
 **Run it** with the slash command. The workflow and CLI syntax already live in the skill, so the prompt only needs the URL, the WCAG scope and the flow:
 ```text
 /wick-ag-lens-self-heal
