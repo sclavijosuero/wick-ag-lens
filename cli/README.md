@@ -67,10 +67,11 @@ npx wick-ag-lens audit https://example.com
 Every command describes itself, so you can find an option or an audit id without opening this document:
 
 ```bash
-npx wick-ag-lens --help          # the commands: audit, audits
-npx wick-ag-lens audit --help    # every option of the audit command (--audits, --step, --wcag-level, ...)
+npx wick-ag-lens --help          # the commands: audit, audits, summary, install-skill
+npx wick-ag-lens audit --help    # every option of the audit command (--audits, --step, --wcag-level, --output, ...)
 npx wick-ag-lens audits          # every audit id, with name, severity and WCAG level
 npx wick-ag-lens audits --help   # its options (--id, --details, --json)
+npx wick-ag-lens summary --help  # its options (--audit, --step, --informative, --json)
 ```
 
 The WICK MCP server has no help command: your AI client shows each tool's description and parameters in its tool list, and the `list_audits` tool returns the audit ids. `agent-browser` has its own `agent-browser --help`.
@@ -113,6 +114,23 @@ The WICK MCP server has the same list as the `list_audits` tool, so an AI agent 
   * **Save in interactive mode:** with `-i`, the session is also written after the 30-second manual window (CAPTCHAs, MFA).
   * `-a` on its own (no login flags, no `-i`) only loads; it never creates or changes the file.
   * The file holds live session cookies in plaintext. It is created owner-only (`0600`) where the OS supports it; keep it out of version control.
+* `-o, --output <file>`: Saves the full JSON report to the file (missing folders are created, an existing file is replaced) and prints a short summary on stdout instead of the JSON. See [Saving the Report and Reading It Short](#saving-the-report-and-reading-it-short---output-summary).
+
+### Saving the Report and Reading It Short (`--output`, `summary`)
+
+**Where the output goes.** The report is the only thing on stdout; progress lines (`[Audit] ...`, `[Auth] ...`) go to stderr. So `audit ... > report.json` writes plain JSON. (Files saved by 3.0.0 have the progress lines in front of the JSON; `summary` and the viewer still read them.)
+
+**A failed step keeps the report.** If a step fails (for example a selector that never appears), the steps before it are kept, the report gets an `error` entry (`{ step, stage, interaction, message }`; a `fill` value is left out), the browser is closed, and the exit code is `1`.
+
+**`--output` and `summary`.** A full report is often 100-500 KB. To keep it out of a terminal or an agent's context without losing what has to be fixed:
+```bash
+npx wick-ag-lens audit "https://example.com" --step "click::#menu" --output ./wick-report.json   # full JSON to the file, summary on stdout
+npx wick-ag-lens summary ./wick-report.json                     # the same summary again
+npx wick-ag-lens summary ./wick-report.json --audit v-missing-alt,v-empty-buttons   # snippets, issues and the fix
+```
+* The **summary** lists, per step: the action, the URL, the page's counts, every **new** finding as `severity  auditId  (count)  selector, selector, ...` (all selectors), and the resolved audits. Violations and warnings only; add `--informative` for structure findings. `--step <n>` limits it to one step; `--json` prints the same data as compact JSON.
+* **`--audit <ids>`** prints, for each audit, every element (selector, HTML snippet, issue text) in every step, then what it checks, why it matters, how to fix it, the WCAG link, and its detection type and limit.
+* An unknown id is rejected with a suggestion, as in `audit --audits`.
 
 ---
 
@@ -687,8 +705,8 @@ async function audit(args) {
   const { stdout } = await run(process.execPath, [WICK, 'audit', ...args],
     { maxBuffer: 64 * 1024 * 1024, timeout: 120_000 });
 
-  // stdout is "[Audit] ..." log lines, then the JSON report (it starts on a line that is just "{").
-  return JSON.parse(stdout.slice(stdout.search(/^\{$/m))).audit_trail;
+  // stdout is the JSON report (progress lines go to stderr).
+  return JSON.parse(stdout).audit_trail;
 }
 
 
@@ -811,13 +829,14 @@ Three different things are called "MCP" in this guide. They do different jobs:
 
 From here on, "WICK MCP" always means the first row and "Playwright MCP" the second. **WICK CLI** is this package's command-line tool (`wick-ag-lens audit`, the same audit engine as WICK MCP, run from a shell). In the CLI and authentication sections above, "MCP" next to the CLI also means WICK MCP. `agent-browser` is neither: it is a command-line tool, not an MCP server.
 ### Exposed WICK MCP Tools
-* `audit_baseline`: Authenticates (if configured) and runs a full baseline audit scan on a target URL. Supports:
+* `audit_baseline`: Authenticates (if configured) and runs a full baseline audit scan on a target URL. Supports (and, like `interact_and_diff`, `summaryOnly`: see below):
   * **Authentication:** `loginUrl`, shorthand `user`/`pass`, ordered `authSteps` (`[{ action, target, value }]`), `authScript` (custom JS module path), `authState` (path to an existing Playwright/`agent-browser` storageState JSON file; it is only loaded, never written), and `saveAuthState` (path where the session created by the login above is **written**, to be reused later through `authState`; see [Log In Once, Save the Session, Reuse It](#log-in-once-save-the-session-reuse-it-headless)).
   * **Scope & Filtering:** `requestedAudits`, `wcagVersions`, and `wcagLevels`.
   * **Viewport & Timing:** `viewportWidth`, `viewportHeight`, `waitMs`, `waitForSelector`, `includeScreenshot` (Base64 JPEG visual context) and `screenshotQuality` (`1`-`100`, defaults to `70`).
 * `interact_and_diff`: Executes a post-baseline interaction (`action`: `"click" | "fill" | "select" | "press" | "hover" | "wait"`, `target`, `value`), waits for the SPA router to settle via the internal double-debounce event, and returns a delta log of `new_findings` and `resolved_findings`. Also supports `requestedAudits`, `wcagVersions`, `wcagLevels`, `includeScreenshot` and `screenshotQuality`.
+* `summaryOnly` (on `audit_baseline` and `interact_and_diff`): reply with a short **text** view of the step instead of JSON: the page counts, every new finding with its severity, audit id, count and all selectors, and the resolved audits. A step that is about 19-100 KB of JSON becomes a few hundred bytes to a few KB. The full data stays in the session for `get_audit_trail`.
 * `list_audits`: Lists the audit ids this server can run, with name, category, severity and WCAG level (`ids` to look up a few, `details` to add what / why / fix). Call it instead of guessing an id: an unknown id in `requestedAudits` is rejected with an error. The full list is about 24 KB, so ask for the ids you need.
-* `get_audit_trail`: Returns the full chronological Action-State timeline log with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary`. With `outputFile` (a path), the full trail is **written to that file** and the reply is only a short confirmation (see [Saving the report to a file, and what it costs in tokens](#saving-the-report-to-a-file-and-what-it-costs-in-tokens)).
+* `get_audit_trail`: Returns the full chronological Action-State timeline log with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary`. With `outputFile` (a path), the full trail is **written to that file** and the reply is only a short confirmation (see [Saving the report to a file, and what it costs in tokens](#saving-the-report-to-a-file-and-what-it-costs-in-tokens)). With `summary: true`, the reply is the text summary of every step (the same as the CLI `summary` command). With `auditId` (one id or several, comma-separated), the reply is every element of those audits (selector, HTML snippet, issue) plus what / why / fix and the detection limit. Both can be combined with `outputFile`.
 
 ### Session Protocol & Reading the Results
 
@@ -829,7 +848,7 @@ The server keeps **one stateful browser session**. Call the tools in this order:
 
 #### What each tool returns
 
-Every tool replies with a single MCP `content` item of `type: "text"` whose `text` is a **JSON string**. Parse `content[0].text` to get the object. If something fails, `isError` is `true` and the text is an error message (with a stack trace) instead of JSON, so check `isError` before parsing.
+Every tool replies with a single MCP `content` item of `type: "text"` whose `text` is a **JSON string**, except the text views (`summaryOnly`, `summary`, `auditId`), which are plain text. Parse `content[0].text` to get the object. If something fails, `isError` is `true` and the text is an error message (with a stack trace) instead of JSON, so check `isError` before parsing.
 
 | Tool | Parsed JSON | Use it for |
 | :--- | :--- | :--- |
@@ -837,8 +856,10 @@ Every tool replies with a single MCP `content` item of `type: "text"` whose `tex
 | `interact_and_diff` | **One step object** only: `step`, `interaction`, `url`, `execution_time_ms`, `health_scores`, `new_findings`, `resolved_findings` (+ `page_state_maps`, `screenshot_base64` when requested) | What this interaction broke or fixed. It does **not** repeat earlier steps |
 | `get_audit_trail` | The **full trail** again, with every step so far | The complete session, e.g. to write a report |
 | `get_audit_trail` with `outputFile` | A **short confirmation**: `output_file` (`{ saved, path, bytes, steps }`) and `global_summary`. The full trail goes to the file instead | Keeping the whole report without loading it into the conversation |
+| `audit_baseline` / `interact_and_diff` with `summaryOnly` | **Text**: the step's counts and every new finding with all selectors | Driving a journey step by step with a small context |
+| `get_audit_trail` with `summary` / `auditId` | **Text**: the whole journey's summary, or every element and the fix of the named audits | Writing the remediation without loading the full trail |
 
-The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To choose which audits to run, get the ids from `list_audits` (or the [Audit Reference](#audit-reference-every-audit-id)). To keep an agent's context small, leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`.
+The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To choose which audits to run, get the ids from `list_audits` (or the [Audit Reference](#audit-reference-every-audit-id)). To keep an agent's context small, pass `summaryOnly: true`, leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`; then get the snippets and fixes of the audits you report with `get_audit_trail` and `auditId`.
 
 #### Saving the report to a file, and what it costs in tokens
 
@@ -858,7 +879,7 @@ The key point: **the replies of the individual calls already carry the findings.
 
 Three more cases:
 
-* **CLI route:** the shell redirect (`... > ./wick-report.json`) is already part of the command, so keeping the file costs nothing extra. The model reads only what a short script prints from the file, about 1-3K tokens.
+* **CLI route:** `--output ./wick-report.json` (or the shell redirect) is part of the command, so keeping the file costs nothing extra. The model reads only the summary and the `summary --audit` details it needs, usually a few thousand tokens.
 * **Tier 3 (no terminal):** the save is free, the read is not. With no shell, the agent can read the file back only through a file-reading tool or by calling `get_audit_trail` without `outputFile`, either of which is 108K-144K input tokens. Use `outputFile` when the goal is the file for the viewer or for analysis, not the agent's own written summary.
 * **Do not let the model write the file itself** from what it read. It has to read the report first and then type it back, about 108K-144K output tokens (roughly $1-3 per run), and it can introduce typos. Use `outputFile` or the CLI redirect instead.
 
@@ -1053,7 +1074,7 @@ This section goes in this order: the tiers, the order the skill follows, the ana
 4. **No terminal, Playwright MCP and the WICK MCP:** Tier 3, about 2.5×. Setup: two MCP entries.
 5. **None of these:** the skill says which tool is missing and does not guess.
 
-The WICK MCP tools put every reply in context (about 100K tokens or more on a long journey), while the CLI writes the report to a file. So the skill does not choose the WICK MCP tools just because they are installed. With a terminal it audits with them (Tier 2 with the WICK MCP tools, about 2.1×) only when it needs each step's findings in order to decide the next action.
+The WICK MCP tools put every reply in context (about 100K tokens or more on a long journey with the full JSON replies; much less with `summaryOnly`, see [Exposed WICK MCP Tools](#exposed-wick-mcp-tools)), while the CLI writes the report to a file. So the skill does not choose the WICK MCP tools just because they are installed. With a terminal it audits with them (Tier 2 with the WICK MCP tools, about 2.1×) only when it needs each step's findings in order to decide the next action.
 
 #### The analysis behind the numbers
 
@@ -1106,7 +1127,7 @@ In every route the agent ends by writing the final answer in the skill's format:
 Reading the table:
 
 * **Saving the report to a file costs nothing extra on any route.** What adds cost is putting the full report in context: the "full report returned into context" rows add about 126K fresh tokens (about $0.34 on Sonnet).
-* **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn.
+* **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn. These figures were measured with the full JSON replies, before `summaryOnly` existed (3.1.0); with `summaryOnly` the replies are a few KB per step, so the gap should be smaller, but it has not been measured yet.
 * **Caveats:** the MCP rows were sized on the 15-step journey, so they are probably about 25% high against the 11-point CLI baseline. Their cost is an estimate until an agent runs them. The CLI-only row relies on the guess that scouting is about 40% of a run. Haiku and Opus figures for the Playwright MCP row are scaled from Sonnet.
 * **Sources:** the [skill evaluation](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/skill-eval-2026-11-27.md) (3 runs per model), the [guided benchmark](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/guided-2026-11-25.md) (5 runs per approach, Sonnet) and the [WICK MCP reply sizes](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md) (measured with no model).
 
@@ -1117,14 +1138,29 @@ Two measurements back the claims about the skill. Both are small and indicative,
 
 **Why the model barely changes the result.** The 55 audits are run by WICK-AG-Lens's own code, in its own browser, and that code is deterministic: the same page and journey give the same findings whichever model started the run, and no model can make it find more. The model does the work around the audit: it scouts the page and logs in (the largest share of the tokens on the CLI routes), turns what it saw into one WICK CLI command, reads a short summary of the saved report, and writes the final answer in the skill's format (about 5–14K output tokens). The skill fixes the route, the commands and the format, which leaves little room for a stronger model to do better. The differences we saw were in the scouting and driving: one Sonnet run forgot to press Enter, and one Haiku run wandered and took twice the steps. What the evaluation did not score is the quality of the written remediation advice, so "no difference" holds for what the tool finds, not for how well the answer is worded.
 
+**Choosing the model and the route yourself.** Neither skill forces a model or a route; you can.
+* **The model of the session:** pick it with `/model` (or start with `claude --model sonnet`). Writing "use Haiku" in a prompt does not switch the model the session runs on.
+* **A cheaper model for the mechanical part:** ask for it in the prompt, for example "run the CLI audit in a Haiku subagent and give me its summary". The agent starts that subagent with the model you named (unless an administrator set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`). The audit skill keeps the analysis and the remediation table for the main model, and the self-healing skill never hands patching or alt-text decisions to a smaller model: if it runs on one, it warns you before patching and asks whether to continue.
+* **The route:** name it in the prompt, for example "log in with agent-browser, then audit with the CLI" or "use the WICK MCP tools only". The audit skill uses the route you name, even when a cheaper one exists, and only says so in one line if it costs noticeably more.
+
 ### Try the Skill on Your Own Site
-After installing the skill, ask your agent something like the following (replace the URL, login and journey with yours):
-```text
-Audit the accessibility of <your app> at <URL>. It is behind a login (<user> / <password>, or a test account).
-Audit the page after each step of this journey: <step 1>; <step 2>; <step 3>.
-Scope: WCAG 2.0 and 2.1, levels A and AA. Use the wick-ag-lens skill.
-```
-The agent should say which tier it chose and why, then answer with a health summary, step-by-step changes and a remediation table. On the demo shop above this took about 12 to 31 model calls and cost roughly $0.04 to $0.90 depending on the model; your page and journey will differ. Check the result against your own knowledge of the page: several audits are marked "Needs confirmation" because they are pattern or best-effort checks.
+**Run an accessibility audit with an AI agent, step by step:**
+1. **Install the package and its browser** in your project (once): `npm install -D wick-ag-lens`, then `npx playwright install chromium`.
+2. **Install the skill:** `npx wick-ag-lens install-skill` (add `--global` for all your projects; other ways are in Options 1 and 2 below).
+3. **Make sure the page answers** at its URL (start your app if it is local).
+4. **Ask your agent**, in plain words (replace the URL, login and journey with yours):
+   ```text
+   Audit the accessibility of <your app> at <URL>. It is behind a login (a saved session in auth-state.json,
+   or a test account with the password in $A11Y_PASS).
+   Audit the page after each step of this journey: <step 1>; <step 2>; <step 3>.
+   Scope: WCAG 2.0 and 2.1, levels A and AA. Use the wick-ag-lens skill.
+   ```
+5. **Read the answer.** The agent says which route it chose and why. It then gives a health summary, what each step changed, and a remediation table with the selector, HTML and fix for every finding. The full report is saved to a file you can open in the [report viewer](#visual-html-report-viewer).
+6. **To fix the findings,** run the separate [self-healing skill](#autonomous-self-healing-opt-in). The audit skill never edits files.
+
+More prompts are in [`docs/audit-prompts.md`](docs/audit-prompts.md): one page, journeys, logins, scope, choosing the route or the model, keeping the report.
+
+On the demo shop above this took about 12 to 31 model calls and cost roughly $0.04 to $0.90 depending on the model; your page and journey will differ. Check the result against your own knowledge of the page: several audits are marked "Needs confirmation" because they are pattern or best-effort checks.
 
 ### Option 1: Install via Skills CLI (Recommended)
 Run the following command in your project or global environment to install the skill automatically across supported AI tools:
@@ -1134,17 +1170,24 @@ npx skills add sclavijosuero/wick-ag-lens
 This installs the skill into the current project, in `.agents/skills/wick-ag-lens/` (used by Cursor, Codex, Cline and other agents), and links it for Claude Code in `.claude/skills/`. Add `-g` to install it for your user, for all projects, instead. It also writes a `skills-lock.json` file that records what was installed.
 
 ### Option 2: Copy from the npm Package or Repository
-If you installed `wick-ag-lens` via npm, the skill file is bundled directly inside the package at:
+If you installed `wick-ag-lens` via npm, the easiest way is `npx wick-ag-lens install-skill` (add `-g` for every project; see [Autonomous Self-Healing](#autonomous-self-healing-opt-in) for `--self-heal` and `--all`). To copy it by hand, the skill is bundled inside the package as a folder:
 ```text
-node_modules/wick-ag-lens/skills/wick-ag-lens/SKILL.md
+node_modules/wick-ag-lens/skills/wick-ag-lens/          (SKILL.md and references/routing.md)
 ```
-Copy `SKILL.md` into your AI assistant's skills directory:
-* **Claude Code (Global):** `~/.claude/skills/wick-ag-lens/SKILL.md` (or `%USERPROFILE%\.claude\skills\wick-ag-lens\SKILL.md` on Windows)
-* **Project-Scoped (Claude Code / Cursor / Copilot / Codex):** `.claude/skills/wick-ag-lens/SKILL.md` or `.agents/skills/wick-ag-lens/SKILL.md`
+Copy the **whole folder** (not only `SKILL.md`: the skill reads `references/routing.md` for the scouting and no-terminal routes) into your AI assistant's skills directory:
+* **Claude Code (Global):** `~/.claude/skills/wick-ag-lens/` (or `%USERPROFILE%\.claude\skills\wick-ag-lens\` on Windows)
+* **Project-Scoped (Claude Code / Cursor / Copilot / Codex):** `.claude/skills/wick-ag-lens/` or `.agents/skills/wick-ag-lens/`
 
 ### Autonomous Self-Healing (Opt-In)
 
 The audit skill above is **read-only**: it reports violations and never edits your code. A second skill, **`wick-ag-lens-self-heal`**, goes one step further. It runs your interactive flow, reads the violations, patches the source components, and re-runs the audit until the diff is clean. Because it edits files, it is **opt-in** and only runs when you invoke it by name (`disable-model-invocation: true`).
+
+**Fix accessibility problems with an AI agent, step by step:**
+1. Install the package and its browser, as for the audit (see [Try the Skill on Your Own Site](#try-the-skill-on-your-own-site)).
+2. Install the skill (below), start your app, and work on a clean git branch.
+3. Type the slash command with the URL, the WCAG scope and the flow (below). You do not need to run an audit first: the skill audits before and after it patches.
+4. Read its final report: the before and after counts per page, every finding left with its reason, the files changed, the text it added and where that text came from, the guardrail check, and what it escalated to you.
+5. Review the changes with `git diff` before you commit.
 
 **Install it:**
 ```bash
@@ -1217,7 +1260,7 @@ When pairing `wick-ag-lens` with `agent-browser` and Playwright MCP, keep `agent
 
 When executing WICK-AG-Lens programmatically via the Headless CLI or consuming it as an AI agent through the WICK MCP Server, the output is generated as a structured JSON payload. This payload provides a complete historical timeline of the session, tracking the accessibility state across multiple pages, interactions, and DOM mutations.
 
-The root JSON object contains four properties: `timestamp` (when the report was produced), `global_summary`, `audit_trail`, and `audit_dictionary`.
+The root JSON object contains four properties: `timestamp` (when the report was produced), `global_summary`, `audit_trail`, and `audit_dictionary`. When a CLI step failed, it also has `error` (`{ step, stage, interaction, message }`): the steps before the failure are in `audit_trail`, and the exit code is `1`. MCP `audit_baseline` adds `auth_state` when `saveAuthState` was passed.
 
 ### 1. `global_summary`
 A high-level rollup of the **active, unresolved issues** remaining on the page at the exact moment the final step concluded (deduplicated so persistent issues across steps are never double-counted).
@@ -1593,9 +1636,9 @@ The package ships a self-contained, offline viewer that turns the JSON output in
 | Source repo | `cli/report-template/wick-ag-lens-viewer.html` |
 
 **How to use it:**
-1. Save an audit to a file. Progress lines (`[Audit] ...`) printed before the JSON are ignored by the viewer, so plain redirection works:
+1. Save an audit to a file, with `--output` or a plain redirect (the progress lines go to stderr; files saved by 3.0.0 with `[Audit] ...` lines in front of the JSON also load):
    ```bash
-   npx wick-ag-lens audit "https://example.com" --step "click::#menu" > report.json
+   npx wick-ag-lens audit "https://example.com" --step "click::#menu" --output report.json
    ```
    For WICK MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation.
 2. Open `wick-ag-lens-viewer.html` in any browser (double-click it, or use a `file:///` URL).

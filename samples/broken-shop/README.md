@@ -31,21 +31,21 @@ Pages use `{{header}}`, `{{footer}}` and `{{overlays}}` placeholders that the se
 
 ```bash
 # A public page
-npx wick-ag-lens audit http://127.0.0.1:4400/products.html > report.json
+npx wick-ag-lens audit http://127.0.0.1:4400/products.html --output report.json
 
 # A protected page: log in first (the login is not part of the report)
 npx wick-ag-lens audit http://127.0.0.1:4400/account.html \
-  --login-url http://127.0.0.1:4400/login.html -u shopper -p 'Tide+Well1' > report.json
+  --login-url http://127.0.0.1:4400/login.html -u shopper -p 'Tide+Well1' --output report.json
 
 # Log in through the UI as a journey (steps are recorded and diffed)
 npx wick-ag-lens audit http://127.0.0.1:4400/login.html \
-  --step "fill::#username::shopper" --step "fill::#password::Tide+Well1" --step "click::#login-submit" > report.json
+  --step "fill::#username::shopper" --step "fill::#password::Tide+Well1" --step "click::#login-submit" --output report.json
 
 # Include the focus order map (it only runs when you ask for it)
-npx wick-ag-lens audit http://127.0.0.1:4400/ --audits i-focus-order > report.json
+npx wick-ag-lens audit http://127.0.0.1:4400/ --audits i-focus-order --output report.json
 ```
 
-A full audit of one page reports roughly 70 to 450 findings, so expect a lot.
+A full audit of one page reports roughly 70 to 450 findings, so expect a lot. Each command saves the full report and prints a short summary (every finding with its selectors); `npx wick-ag-lens summary report.json --audit <id>` shows the HTML snippets and the fix.
 
 ## Heal it
 
@@ -114,7 +114,7 @@ The skill should audit the page, print only the violations, patch the files with
 
 **Check the result:**
 
-* Run `npx wick-ag-lens audit http://127.0.0.1:4400/ > after.json` and compare the findings with a run on the original (`samples/broken-shop` served on another port). Fixed findings should be gone, with no new ones.
+* Run `npx wick-ag-lens audit http://127.0.0.1:4400/ --output after.json` and compare the findings with a run on the original (`samples/broken-shop` served on another port). Fixed findings should be gone, with no new ones.
 * Product photos have real descriptions; the coffee-beans image and the footer pixel have `alt=""`; the fern that already had `alt=""` is unchanged.
 * The header, footer and cart-drawer problems were fixed once, in `partials/`, and the fix shows on every page.
 * Nothing was hidden or removed to pass an audit (`display:none`, `aria-hidden`, deleted controls).

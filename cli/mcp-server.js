@@ -6,6 +6,10 @@ import fs from "fs";
 import path from "path";
 import { WICKScanner } from "./scanner.js";
 import catalog from "./audit-catalog.cjs";
+import summary from "./report-summary.cjs";
+
+const SUMMARY_HINT = "Snippets, issue text and the fix for one audit: get_audit_trail with auditId.";
+const summaryOnlySchema = z.boolean().optional().describe("If true, reply with a short text view of this step (every new finding with its audit id, severity, element count and all selectors; resolved findings by id) instead of the full JSON. The full data stays in the session: get it with get_audit_trail (outputFile, auditId or summary).");
 
 // An id that does not exist would run nothing and report "no issues", which looks like a pass: reject it instead
 function assertKnownAudits(ids) {
@@ -50,7 +54,8 @@ server.tool(
     viewportWidth: z.number().optional().describe("Viewport width in pixels (defaults to 1280)."),
     viewportHeight: z.number().optional().describe("Viewport height in pixels (defaults to 800)."),
     waitMs: z.number().optional().describe("Optional pause duration in milliseconds after load for SPA hydration."),
-    waitForSelector: z.string().optional().describe("Optional CSS selector to wait for before running the baseline audit.")
+    waitForSelector: z.string().optional().describe("Optional CSS selector to wait for before running the baseline audit."),
+    summaryOnly: summaryOnlySchema
   },
   async (args) => {
     try {
@@ -126,6 +131,12 @@ server.tool(
       const trail = activeScanner.getAuditTrail();
       if (authStateResult) trail.auth_state = authStateResult; // additive: only present when saveAuthState was requested
 
+      if (args.summaryOnly) {
+        const lines = [summary.formatStep(trail.audit_trail[trail.audit_trail.length - 1]), "", SUMMARY_HINT];
+        if (authStateResult) lines.unshift(`Auth state: ${JSON.stringify(authStateResult)}`);
+        return { content: [{ type: "text", text: lines.join("\n") }] };
+      }
+
       return {
         content: [{ type: "text", text: JSON.stringify(trail, null, 2) }],
       };
@@ -149,7 +160,8 @@ server.tool(
     wcagVersions: z.array(z.string()).optional(),
     wcagLevels: z.array(z.string()).optional(),
     includeScreenshot: z.boolean().optional(),
-    screenshotQuality: z.number().min(1).max(100).optional().describe("JPEG screenshot quality from 1 to 100 (defaults to 70).")
+    screenshotQuality: z.number().min(1).max(100).optional().describe("JPEG screenshot quality from 1 to 100 (defaults to 70)."),
+    summaryOnly: summaryOnlySchema
   },
   async (args) => {
     try {
@@ -176,6 +188,10 @@ server.tool(
         args.includeScreenshot || false,
         args.screenshotQuality ?? 70
       );
+
+      if (args.summaryOnly) {
+        return { content: [{ type: "text", text: [summary.formatStep(diffLog), "", SUMMARY_HINT].join("\n") }] };
+      }
 
       return {
         content: [{ type: "text", text: JSON.stringify(diffLog, null, 2) }],
@@ -214,9 +230,11 @@ server.tool(
 
 server.tool(
   "get_audit_trail",
-  "Returns the full chronological Action-State timeline log with global metadata, focus order state maps, and health scores. With outputFile, the full log is written to that file and the reply is only a short confirmation with the health scores: use it to keep the report without loading it into the conversation.",
+  "Returns the full chronological Action-State timeline log with global metadata, focus order state maps, and health scores. With outputFile, the full log is written to that file and the reply is only a short confirmation with the health scores: use it to keep the report without loading it into the conversation. With summary, the reply is a short text view of every step (all new findings with their selectors). With auditId, the reply is every element of that one audit (selector, HTML snippet, issue) and how to fix it.",
   {
-    outputFile: z.string().optional().describe("Optional path to WRITE the full audit trail JSON to (parent folders are created, an existing file is replaced). The reply is then a short confirmation { output_file: { saved, path, bytes, steps }, global_summary } instead of the whole log, so the report costs no tokens. Read details later from the file.")
+    outputFile: z.string().optional().describe("Optional path to WRITE the full audit trail JSON to (parent folders are created, an existing file is replaced). The reply is then a short confirmation { output_file: { saved, path, bytes, steps }, global_summary } instead of the whole log, so the report costs no tokens. Read details later from the file."),
+    summary: z.boolean().optional().describe("If true, reply with a short text view of the whole journey instead of the full JSON: per step, every new finding with its audit id, severity, element count and all selectors. Can be combined with outputFile."),
+    auditId: z.string().optional().describe("One audit id, or several separated by commas. Reply with every element of these audits across the steps (selector, HTML snippet, issue text) plus what it means and how to fix it. Can be combined with outputFile.")
   },
   async (args) => {
     try {
@@ -225,6 +243,11 @@ server.tool(
       }
 
       const trail = activeScanner.getAuditTrail();
+      const auditIds = args && args.auditId ? args.auditId.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      assertKnownAudits(auditIds);
+      const textView = auditIds.length
+        ? auditIds.map((id) => summary.formatAuditDetails(trail, id)).join("\n\n" + "-".repeat(60) + "\n\n")
+        : (args && args.summary ? summary.formatSummary(trail, { hint: SUMMARY_HINT }) : null);
       if (args && args.outputFile) {
         const resolved = path.resolve(args.outputFile);
         const text = JSON.stringify(trail, null, 2);
@@ -234,8 +257,11 @@ server.tool(
           output_file: { saved: true, path: resolved, bytes: Buffer.byteLength(text), steps: (trail.audit_trail || []).length },
           global_summary: trail.global_summary,
         };
-        return { content: [{ type: "text", text: JSON.stringify(confirmation, null, 2) }] };
+        const reply = JSON.stringify(confirmation, null, 2) + (textView ? "\n\n" + textView : "");
+        return { content: [{ type: "text", text: reply }] };
       }
+
+      if (textView) return { content: [{ type: "text", text: textView }] };
 
       return {
         content: [{ type: "text", text: JSON.stringify(trail, null, 2) }],

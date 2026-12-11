@@ -4,9 +4,12 @@ Ready-to-paste prompts for the opt-in **`wick-ag-lens-self-heal`** skill. The sk
 
 **Before you start**
 
-1. Install the skill: `npx wick-ag-lens install-skill --self-heal` (add `--global` for all projects).
-2. Start your app, so the URL answers.
-3. Work on a clean git branch. The skill patches files; `git diff` is your review.
+1. Install the package and its browser, once per project: `npm install -D wick-ag-lens`, then `npx playwright install chromium`.
+2. Install the skill: `npx wick-ag-lens install-skill --self-heal` (add `--global` for all projects).
+3. Start your app, so the URL answers.
+4. Work on a clean git branch. The skill patches files; `git diff` is your review.
+
+You do not need to run an audit first: the skill audits before and after it patches. To only see the problems, without any edits, use the read-only audit skill and its [audit prompts](audit-prompts.md).
 
 The skill is slash-command only (`disable-model-invocation: true`), so every prompt starts with `/wick-ag-lens-self-heal`. The workflow, CLI syntax and patching rules are already in the skill, so a prompt only needs the **URL**, the **WCAG scope** and the **flow**.
 
@@ -201,7 +204,7 @@ cat a11y/heal-flow.md | claude -p
 
 **Running without a person at the keyboard.** In print mode (`-p`) nobody can approve prompts, so Claude Code needs permission up front. Allow only what the skill needs, and nothing broader:
 
-* run the `wick-ag-lens` CLI, and a script that prints violations;
+* run the `wick-ag-lens` CLI (`audit` and `summary`) and the skill's guardrail check (`node .claude/skills/wick-ag-lens-self-heal/scripts/guardrail-check.js`);
 * read files and edit source files.
 
 See Claude Code's `--allowedTools` and `--permission-mode` options (`claude --help`) and your own organization's rules before enabling edits in unattended runs.
@@ -223,5 +226,5 @@ See Claude Code's `--allowedTools` and `--permission-mode` options (`claude --he
 * **A report you can check.** The final message has a before and after table per page, every finding still open, the files changed, and each added string with its source. If a number or a source is missing, ask for it.
 * **A guardrail checker.** The skill takes a snapshot of your source before its edits and runs `scripts/guardrail-check.js` (installed with the skill) afterwards. It flags edits that break a guardrail (`BROKEN`: `aria-hidden` on controls, positive `tabindex`, placeholder or file-name alt text, removed test hooks, caption tracks pointing at missing files), edits to look at (`REVIEW`: hiding, new colours, removed ids or controls), and lists every string the fixes added. It judges the agent's edits, not the page.
 * **"Needs confirmation" audits.** Some audits are pattern or best-effort checks. Treat their findings as candidates and check the page yourself.
-* **Cost.** The skill never loads the full report into the conversation; it prints only the violations. A bigger flow costs more because each step is audited.
+* **Cost.** The skill never loads the full report into the conversation; it reads the short summary that `audit --output` prints (every violation with its selectors), and the snippets and fixes of the audits it patches (`summary --audit`). A bigger flow costs more because each step is audited.
 * **Review every change.** `git diff` after each run. The patches are meant to be minimal and semantic (labels, names, roles), but you own what you merge.

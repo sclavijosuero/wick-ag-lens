@@ -133,4 +133,4 @@ function formatTable(audits, { details = false } = {}) {
   return lines.join('\n');
 }
 
-module.exports = { findCorePath, listAudits, allIds, unknownIds, unknownIdsMessage, formatTable, TAB_NAMES };
+module.exports = { findCorePath, listAudits, allIds, unknownIds, unknownIdsMessage, formatTable, plain, TAB_NAMES };

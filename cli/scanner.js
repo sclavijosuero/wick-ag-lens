@@ -46,7 +46,7 @@ export class WICKScanner {
         try {
             await this.page.waitForLoadState('networkidle', { timeout: 8000 });
         } catch (e) {
-            console.log('[Audit] Background network activity still active after 8s; proceeding with DOM evaluation...');
+            console.error('[Audit] Background network activity still active after 8s; proceeding with DOM evaluation...');
         }
     }
 
@@ -87,7 +87,7 @@ export class WICKScanner {
 
     async authenticate(loginUrl, steps = []) {
         if (!loginUrl || steps.length === 0) return;
-        console.log(`[Auth] Navigating to ${loginUrl}...`);
+        console.error(`[Auth] Navigating to ${loginUrl}...`);
         await this.navigateSafely(loginUrl);
 
         for (const step of steps) {
@@ -99,7 +99,7 @@ export class WICKScanner {
         } catch (e) {
             await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
         }
-        console.log('[Auth] Login sequence complete.');
+        console.error('[Auth] Login sequence complete.');
     }
 
     // Persists the current session (cookies + localStorage) as a standard Playwright storageState file, which can be
@@ -121,13 +121,13 @@ export class WICKScanner {
     }
 
     async authenticateWithScript(scriptPath) {
-        console.log(`[Auth] Executing custom login script: ${scriptPath}`);
+        console.error(`[Auth] Executing custom login script: ${scriptPath}`);
         const fullPath = path.resolve(process.cwd(), scriptPath);
         const moduleUrl = process.platform === 'win32' ? `file://${fullPath.replace(/\\/g, '/')}` : fullPath;
         
         const customAuth = await import(moduleUrl);
         await customAuth.default(this.page);
-        console.log('[Auth] Custom login script complete.');
+        console.error('[Auth] Custom login script complete.');
     }
 
     // Where the audit engine files are. Installed from npm, build.js has put them in a core/ folder next to this file.
@@ -342,16 +342,16 @@ export class WICKScanner {
         }
 
         if (timingOpts.waitForSelector) {
-            console.log(`[Audit] Waiting for selector: ${timingOpts.waitForSelector}...`);
+            console.error(`[Audit] Waiting for selector: ${timingOpts.waitForSelector}...`);
             await this.page.waitForSelector(timingOpts.waitForSelector, { timeout: 15000 });
         }
 
         if (timingOpts.waitMs && timingOpts.waitMs > 0) {
-            console.log(`[Audit] Waiting ${timingOpts.waitMs}ms for SPA hydration...`);
+            console.error(`[Audit] Waiting ${timingOpts.waitMs}ms for SPA hydration...`);
             await this.page.waitForTimeout(timingOpts.waitMs);
         }
         
-        console.log('[Audit] Smooth scrolling to trigger lazy-loaded content...');
+        console.error('[Audit] Smooth scrolling to trigger lazy-loaded content...');
         await this.page.evaluate(async () => {
             await new Promise((resolve) => {
                 let totalHeight = 0;

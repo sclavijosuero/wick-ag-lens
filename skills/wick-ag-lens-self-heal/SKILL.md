@@ -8,15 +8,17 @@ disable-model-invocation: true
 
 You are an expert Frontend QA Automation Engineer equipped with the `wick-ag-lens` headless CLI. Your objective is to execute interactive user flows, parse DOM mutation delta reports against WCAG standards, and apply verified, semantic patches to source components.
 
+**Model.** Patching and alt-text decisions need a capable model: do them yourself, never hand them to a smaller-model subagent. If you are running on a small model (for example Haiku), tell the user before Phase 3 that healing quality may drop, and ask whether to continue or switch model (`/model`). Running the audit commands can be delegated.
+
 **Start condition.** This skill runs only when the user typed `/wick-ag-lens-self-heal`. If you are reading this file because a task asked for a plain audit, or you found it on disk yourself, **stop**: do not edit anything, report findings only, and tell the user to run `/wick-ag-lens-self-heal` if they want fixes. When you do run, the **Guardrails** section at the end of this file is mandatory for every edit you make; there is no separate file to load and nothing to skip.
 
 ## CLI Syntax (Strict Mode)
 
 ```bash
-npx wick-ag-lens audit "<TargetURL>" --wcag-version 2.2 --wcag-level AA --step "<Action>::<Selector>" > a11y-before.json
+npx wick-ag-lens audit "<TargetURL>" --wcag-version 2.2 --wcag-level AA --step "<Action>::<Selector>" --output a11y-before.json
 ```
 
-The URL is a positional argument (there is no `--url` or `--output-file`); the report goes to stdout, so redirect it to a file. The file starts with `[Audit] ...` progress lines, then the JSON, which begins on a line that is just `{`. Do not parse the file as plain JSON.
+The URL is a positional argument (there is no `--url`). `--output <file>` saves the full JSON report to the file and prints a short summary instead (see Phase 2). If a step fails, the command exits 1 but keeps the steps before it, and the summary starts with `STEP FAILED`: fix the step and run again before you patch anything.
 
 Split sequential interactions into separate `--step` arguments using `::`:
 - `click::<css_selector>` — Dispatches a native pointer click and triggers a delta re-scan.
@@ -37,24 +39,16 @@ Never write a password into a file, the report or your reply: read it from an en
 
 ### Phase 1: Execute Interactive Audit
 1. Confirm that the target local application server is running.
-2. Run `npx wick-ag-lens audit "<TargetURL>"` with the user's WCAG version/level and `--step` chain, redirecting stdout to `a11y-before.json`. Keep this file until the final summary: it is the "before" evidence. Do this for **every page** the user named.
+2. Run `npx wick-ag-lens audit "<TargetURL>"` with the user's WCAG version/level and `--step` chain, with `--output a11y-before.json`. Keep this file until the final summary: it is the "before" evidence. Do this for **every page** the user named.
 
 ### Phase 2: Token-Optimized Delta Parsing
-1. **Do not read the whole report into context** (it can be hundreds of KB). Print only the violations with this script (save it as `a11y-violations.js`, or run it with `node -e`, passing the report file name as the first argument):
-   ```js
-   const fs = require('fs');
-   const s = fs.readFileSync(process.argv[2], 'utf8');
-   const t = JSON.parse(s.slice(s.search(/^\{$/m)));
-   for (const st of t.audit_trail) {
-     const v = (st.new_findings || {})['Violations & Warnings'] || {};
-     for (const cat of Object.values(v)) for (const a of cat)
-       console.log(st.step, a.auditId, a.severity, a.elements.map(e => e.selector).join(' | '));
-   }
-   console.log(JSON.stringify(t.global_summary));
+1. **Do not read the whole report into context** (it can be hundreds of KB). The `--output` run already printed the summary; print it again any time with:
+   ```bash
+   npx wick-ag-lens summary a11y-before.json
    ```
-   Each line is `step auditId severity selectors`. Step 1 is the baseline page; later steps list only what that interaction newly introduced. The last line is `global_summary`: the violations still active at the end of the flow.
-2. If no violation lines print and `global_summary` has zero `Critical`, `Serious`, `Moderate` and `Minor`, delete the report, report zero violations, and **stop**. `Manual` and `Informative` entries are not violations; do not patch them.
-3. Otherwise, take the failing `auditId` and the exact CSS `selector` strings from the script output. For what an audit checks and how to fix it, run `npx wick-ag-lens audits --id <auditId> --details`.
+   Each finding line is `severity auditId (count) selectors`, grouped under `Step N`. Step 1 is the baseline page; later steps list only what that interaction newly introduced. The `Final page:` line is `global_summary`: the issues still active at the end of the flow. The summary lists violations and warnings only, which is what you patch.
+2. If no finding lines print and `Final page:` has zero `Critical`, `Serious`, `Moderate` and `Minor`, delete the report, report zero violations, and **stop**. `Manual` and `Informative` entries are not violations; do not patch them.
+3. Otherwise, take the failing `auditId`s and their exact selectors from the summary. For the HTML snippet of every element, the issue text and how to fix it, run `npx wick-ag-lens summary a11y-before.json --audit <id>,<id>,...` (one call can cover all of them).
 
 ### Phase 3: Guarded Source Patching
 1. **Before your first edit, take a snapshot of the source folder** with this skill's guardrail checker (it sits next to this file; for a project install it is `.claude/skills/wick-ag-lens-self-heal/scripts/guardrail-check.js`):
@@ -67,10 +61,10 @@ Never write a password into a file, the report or your reply: read it from an en
 4. **Every edit must satisfy every rule in the Guardrails section below.** If a fix would break a rule, do not make it: escalate it.
 
 ### Phase 4: Verification Loop and Final Report
-1. Re-run the exact Phase 1 command for **every page you audited**, redirecting to `a11y-after.json` (and, if you changed a file shared by several pages, such as a header or footer, re-audit the other pages the user named as well and say which others it affects).
+1. Re-run the exact Phase 1 command for **every page you audited**, with `--output a11y-after.json` (and, if you changed a file shared by several pages, such as a header or footer, re-audit the other pages the user named as well and say which others it affects).
 2. Confirm that:
    - The interactive flow still completes (`fill`, `click`, submit).
-   - Target violations are resolved: they no longer appear in the Phase 2 script output of the new run, and `global_summary` dropped accordingly. (`resolved_findings` only compares one step with the previous step of the same run, so it does not show a fix between two runs.)
+   - Target violations are resolved: they no longer appear in `npx wick-ag-lens summary a11y-after.json`, and its `Final page:` counts dropped accordingly. (`resolved_findings` only compares one step with the previous step of the same run, so it does not show a fix between two runs.)
    - Zero net-new regressions were introduced.
 3. Cap self-healing attempts at **2–3 retries per finding**. If a violation persists or introduces regressions, revert the failed attempt and report the blocker.
 4. **Run the guardrail check** on the same source folder:
@@ -80,8 +74,8 @@ Never write a password into a file, the report or your reply: read it from an en
    The check judges **your edits**, not the page (the audit decides which accessibility problems exist). Every `BROKEN` item is an edit that breaks a guardrail: revert or fix that edit, re-run the audit, and run the check again until none is left. This does not mean every audit finding must be fixed: a finding you cannot fix without breaking a guardrail stays open, and you list it as escalated. Every `REVIEW` item must be looked at; if you keep the edit, explain why in the final report. The script cannot judge copy, contrast or what an image shows, so the guardrails still apply to everything it does not flag.
 5. Delete the temporary report files and run `... guardrail-check.js clear <source folder>`, then write the final report below.
 
-**Final report (required, in this order).** Every number comes from the Phase 2 script output of your `before` and `after` runs, never from memory.
-1. **Results table**, one row per page: `page | violations before | violations after`, where "violations" are the `Critical`, `Serious`, `Moderate` and `Minor` counts of the last line. Say a page is "clean" only if its "after" is 0.
+**Final report (required, in this order).** Every number comes from `npx wick-ag-lens summary` of your `before` and `after` files, never from memory.
+1. **Results table**, one row per page: `page | violations before | violations after`, where "violations" are the `Critical`, `Serious`, `Moderate` and `Minor` counts of the `Final page:` line. Say a page is "clean" only if its "after" is 0.
 2. **Remaining findings:** every `auditId` still reported after the fix, with its selector count and a reason (not fixed because...). List all of them, including ones you think are acceptable or minor.
 3. **Files changed:** the `FILES CHANGED` list from the guardrail check.
 4. **Text you added:** take the `TEXT ADDED` list from the guardrail check and add a `source` to **every line** (for example "product heading", "visible link text", "viewed the image"). Do not leave any out. Text with no source must not exist (see Guardrail 9).

@@ -38,6 +38,7 @@
     "mcp-server.js",
     "scanner.js",
     "audit-catalog.cjs",
+    "report-summary.cjs",
     "cli-adapter.js",
     "core/",
     "skills/",

@@ -107,17 +107,17 @@ test.describe('save the session once, reuse it later', { tag: ['@logins', '@auth
     const state = testInfo.outputPath('saved-state.json');
     const first = await audit(url, [...A, '--login-url', `${baseURL}/login-2field.html`, '-u', CREDS.user, '-p', CREDS.password, '-a', state]);
     expect(isLoggedIn(first.report.audit_trail[0])).toBe(true);
-    expect(first.stdout).toContain('[Auth] Saved session state to');
+    expect(first.stderr).toContain('[Auth] Saved session state to');   // progress lines go to stderr
     expect(JSON.parse(fs.readFileSync(state, 'utf8')).cookies.map((c) => c.name)).toContain('wick_session');
 
     const second = await audit(url, [...A, '-a', state]);                           // no credentials at all
     expect(isLoggedIn(second.report.audit_trail[0])).toBe(true);
-    expect(second.stdout).not.toContain('[Auth]');
+    expect(second.stdout + second.stderr).not.toContain('[Auth]');
 
     const failed = testInfo.outputPath('never-written.json');                       // a failed login saves nothing
     const bad = await audit(url, [...A, '--login-url', `${baseURL}/login-2field.html`, '-u', CREDS.user, '-p', 'not-the-password', '-a', failed]);
     expect(isBouncedToLogin(bad.report.audit_trail[0])).toBe(true);
-    expect(bad.stdout).toContain('NOT writing');
+    expect(bad.stderr).toContain('NOT writing');
     expect(fs.existsSync(failed)).toBe(false);
 
     const loadOnly = testInfo.outputPath('not-created.json');                       // -a alone never creates a file

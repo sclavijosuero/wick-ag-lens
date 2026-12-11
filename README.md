@@ -22,6 +22,25 @@ Designed for modern web applications, WICK-AG-Lens features a real-time sync eng
 | **[Root `README.md`](./README.md)** *(This File)* | All Users & Contributors | Suite overview, monorepo architecture, SPA rendering internals, the 55-rule Audit Library & Search Predicates, system compatibility, the Playwright test suite, and changelog. |
 | **[Chrome Extension Guide](./extension/README.md)** | Web Developers & Manual QA | Chrome Web Store installation, DevTools UI controls, Disability Simulation Mode, PDF Gatekeeper Mode, X-Ray vision, and extension-specific bounds. |
 | **[CLI, MCP & AI Guide](./cli/README.md)** | Automation QA, DevOps & AI Agents | Headless CLI flags & examples, 5 auth strategies, MCP Server tools, `agent-browser` integration, bundled `SKILL.md`, JSON delta-diff schema, and an offline HTML report viewer. |
+| **[Audit prompts](./cli/docs/audit-prompts.md)** | Anyone auditing with an AI agent | Step by step and ready-to-paste prompts for the read-only audit skill: one page, journeys, logins, scope, route and model |
+| **[Self-healing prompts](./cli/docs/self-healing-prompts.md)** | Developers fixing with an AI agent | Step by step and ready-to-paste prompts for the opt-in self-healing skill: flows, logins, scoping, headless and CI |
+
+---
+
+## Quick Start with an AI Agent
+
+**Audit a site (read-only):**
+1. In your project: `npm install -D wick-ag-lens` and `npx playwright install chromium`.
+2. Install the audit skill: `npx wick-ag-lens install-skill`.
+3. Ask your agent: *"Audit the accessibility of <URL>. Audit the page after each step of this journey: <steps>. Scope: WCAG 2.0 and 2.1, levels A and AA. Use the wick-ag-lens skill."*
+4. You get a health summary, what each step changed, and a remediation table (selector, HTML and fix for every finding). Nothing in your project is edited.
+
+**Fix what it found (opt-in, edits your source files):**
+1. Install the healing skill: `npx wick-ag-lens install-skill --self-heal`. Start your app and work on a clean git branch.
+2. Type `/wick-ag-lens-self-heal`, then the URL, the WCAG scope and the flow, one step per line.
+3. Read its final report (before and after counts, what is left and why, files changed, text added and its source), then review `git diff`.
+
+Logins, more prompts and headless runs: [audit prompts](./cli/docs/audit-prompts.md) and [self-healing prompts](./cli/docs/self-healing-prompts.md). To try both on a deliberately broken shop, see the [Tidewell Goods sample](./samples/broken-shop/README.md).
 
 ---
 
@@ -45,7 +64,7 @@ Designed for modern web applications, WICK-AG-Lens features a real-time sync eng
 
 * **Unified 55-Rule Heuristic Engine:** Evaluates actionable violations and structural accessibility patterns across WCAG 2.0, 2.1, and 2.2 at conformance levels A, AA, and AAA—guaranteeing identical results between visual browser debugging and headless CI/AI scans.
 * **Visual Chrome DevTools Extension:** Highlights issues on-page with interactive code-preview toasts, cross-iframe focus order tracing, X-Ray hatched overlays for clipped elements, Disability Simulation filters, and a binary PDF Gatekeeper scanner. *(See [`extension/README.md`](./extension/README.md))*
-* **Headless CLI, AI MCP Server & `agent-browser` Support:** Automates multi-step SPA journeys in CI/CD via Playwright, exposes stateful delta-diff tools (`audit_baseline`, `interact_and_diff`, `get_audit_trail`) over MCP, pairs with `agent-browser` for low-token scouting and encrypted credential vault handoffs, and includes a bundled `SKILL.md`. *(See [`cli/README.md`](./cli/README.md))*
+* **Headless CLI, AI MCP Server & `agent-browser` Support:** Automates multi-step SPA journeys in CI/CD via Playwright, exposes stateful delta-diff tools (`audit_baseline`, `interact_and_diff`, `get_audit_trail`, `list_audits`) over MCP, prints short summaries that keep every selector (`--output`, `summary`, MCP `summaryOnly`), pairs with `agent-browser` for low-token scouting and encrypted credential vault handoffs, and includes two bundled agent skills: a read-only audit skill and an opt-in self-healing skill. *(See [`cli/README.md`](./cli/README.md))*
 * **Real-Time SPA & DOM Sync:** Detects client-side history routing and dynamic DOM mutations (modals, drawers, lazy-loaded components) to re-evaluate the accessibility tree without manual refreshes.
 * **WCAG Criteria Filtering:** Dynamically restricts executed audits and badge outputs by specific WCAG versions (`2.0`, `2.1`, `2.2`) and conformance levels (`A`, `AA`, `AAA`).
 * **Shadow DOM & Cross-Iframe Traversal:** Pierces open Web Components and recursively traverses same-origin and nested iframes to aggregate unified accessibility findings.
@@ -61,7 +80,7 @@ To maintain a single source of truth across all execution environments—and kee
 * `/core`: The central heuristic rules and DOM traversal engine (`a11y-config.js` and `shared-utils.js`).
 * `/extension`: The visual Chrome DevTools extension artifact.
 * `/cli`: The Node.js Playwright runner, Headless CLI (`index.js`), and MCP Server (`mcp-server.js`) used for automated pipelines and `agent-browser` handoffs.
-* `/skills`: Portable AI Agent Skills (`skills/wick-ag-lens/SKILL.md`) for token-efficient browser and accessibility orchestration.
+* `/skills`: Portable AI agent skills: `skills/wick-ag-lens/` (read-only accessibility audits) and `skills/wick-ag-lens-self-heal/` (opt-in fixing, run only with `/wick-ag-lens-self-heal`).
 * `/samples`: Sample pages, a sample login server and a login script, shipped in the npm package so you can try journeys and logins without your own app (see [`cli/docs/sample-journeys.md`](./cli/docs/sample-journeys.md)).
 * `/tests`: The Playwright test suite (dev only, never published). See [Automated Test Suite](#automated-test-suite-playwright).
 
@@ -98,7 +117,7 @@ The Headless CLI, MCP Server, and bundled `skills/` directory are distributed to
 3. *(Optional)* Preview the exact files that will be bundled into the npm tarball: `npm pack --dry-run`
 4. Publish to the registry: `npm publish`
 
-End-users and AI agents can then run the CLI (`npx wick-ag-lens`), launch the MCP server (`npx -y --package=wick-ag-lens wick-mcp`), or copy the bundled skill from `node_modules/wick-ag-lens/skills/wick-ag-lens/SKILL.md` into their own projects.
+End-users and AI agents can then run the CLI (`npx wick-ag-lens`), launch the MCP server (`npx -y --package=wick-ag-lens wick-mcp`), or install the bundled skills with `npx wick-ag-lens install-skill` (`--self-heal` or `--all` for the healing skill).
 
 ---
 
@@ -552,9 +571,12 @@ Special thanks to the following individuals whose work, feedback, and testing re
 ### v3.1.0: The Self-Healing Update
 - **Opt-in self-healing skill (`wick-ag-lens-self-heal`):** audits a page or a user journey, patches the source files and re-audits to confirm. It runs only from its slash command, `/wick-ag-lens-self-heal`, and follows built-in guardrails: no "fixing" by hiding things, no invented content, and anything that needs a decision is escalated.
 - **`install-skill` command:** `npx wick-ag-lens install-skill` installs the audit skill into `.claude/skills/`; add `--self-heal`, `--all` or `--global`.
-- **Read-only audit skill:** `wick-ag-lens` now states that it never edits files.
+- **Shorter audit skill:** `wick-ag-lens` is less than half its old size, says when not to use it, and never edits files.
 - **Tidewell Goods sample shop:** a deliberately broken 8-page shop (`samples/broken-shop/`) where every one of the 55 audits finds something, with a disposable-copy command for trying the healer.
-- **No changes to the audits, the MCP server or the extension.** Only the version number changes, and the Chrome Web Store stays on 3.0.0.
+- **Clean output:** progress lines go to stderr, so stdout is pure JSON and the MCP server no longer writes log lines into its protocol channel.
+- **A failed step keeps the report:** the steps before it are saved, with an `error` entry and exit code 1.
+- **Short views that keep every selector:** `audit --output <file>` and the new `summary` command (`--audit <ids>` for snippets and fixes); in MCP, `summaryOnly` on `audit_baseline` / `interact_and_diff`, and `summary` / `auditId` on `get_audit_trail`.
+- **No changes to the audits or the extension.** The Chrome Web Store stays on 3.0.0.
 
 ### v3.0.0: The Automation Update
 - **Transformed into a Comprehensive Monorepo:** Restructured the project into a unified suite (`/core`, `/extension`, `/cli`, `/skills`), establishing a single source of truth for the heuristic rules engine and portable AI agent skills.
