@@ -79,8 +79,9 @@ Never write a password into a file, the report or your reply: read it from an en
 2. **Remaining findings:** every `auditId` still reported after the fix, with its selector count and a reason (not fixed because...). List all of them, including ones you think are acceptable or minor.
 3. **Files changed:** the `FILES CHANGED` list from the guardrail check.
 4. **Text you added:** take the `TEXT ADDED` list from the guardrail check and add a `source` to **every line** (for example "product heading", "visible link text", "viewed the image"). Do not leave any out. Text with no source must not exist (see Guardrail 9).
-5. **Guardrail check:** paste its last line (`GUARDRAIL CHECK: N BROKEN, ...`) and explain every `REVIEW` item you kept. If you could not run the check, say so and why.
-6. **Escalated:** `item | why not fixed | what is needed from the user`.
+5. **Colours changed (Guardrail 4):** `old value | new value | new contrast ratio | where it is used`, marked for design review. Write "none" if you changed no colour.
+6. **Guardrail check:** paste its last line (`GUARDRAIL CHECK: N BROKEN, ...`) and explain every `REVIEW` item you kept. If you could not run the check, say so and why.
+7. **Escalated:** `item | why not fixed | what is needed from the user`.
 
 ---
 
@@ -103,8 +104,13 @@ A finding is only resolved if the fix is semantic, non-destructive, preserves fu
 - When wiring a `<label for="...">` to an input that lacks an `id`, add a unique `id` rather than renaming an existing one.
 
 ### 4. Respect design tokens for contrast fixes
-- Check for existing CSS variables, Tailwind classes, or theme tokens before changing colors.
-- **DO NOT** hardcode arbitrary hex values that violate the project's design system. If no compliant token exists, skip the edit and flag it for design review.
+- Check for existing CSS variables, Tailwind classes, or theme tokens before changing colors. If a token already passes, use it.
+- If no existing colour passes, you may **adjust the failing colour itself, minimally**:
+  - Darken it or lighten it only as far as needed to reach the required ratio (4.5:1 for normal text, 3:1 for large text and interface components), and keep its hue. The result is the original colour at a slightly different lightness, not a new colour.
+  - Change it **once, where it is defined** (the variable or the rule), not element by element. If that colour also appears where it already passes, check those places still look right, and say so in the report.
+  - Never change a colour whose ratio you cannot calculate, such as text over an image or a gradient. Escalate it.
+  - **DO NOT** invent a different hue, change the layout, or hide the text to silence the audit.
+- **Report every colour you changed** in the final report: old value, new value, the new ratio, and where it is used. Mark it for design review: it is the brand's colour, so the owner should confirm it.
 
 ### 5. Never use positive `tabindex`
 - **DO NOT** add `tabindex` values greater than `0`. Only use `tabindex="0"` or `tabindex="-1"` when programmatic focus management is genuinely required.

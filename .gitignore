@@ -19,3 +19,6 @@
 
 # Copies of the agent skills installed here by "install-skill" (the real skills are in /skills)
 /.claude/skills/
+
+# Packed copies of the package made with npm pack (for testing an install)
+*.tgz

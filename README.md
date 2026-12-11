@@ -30,7 +30,7 @@ Designed for modern web applications, WICK-AG-Lens features a real-time sync eng
 ## Quick Start with an AI Agent
 
 **Audit a site (read-only):**
-1. In your project: `npm install -D wick-ag-lens` and `npx playwright install chromium`.
+1. In your project: `npm install -D wick-ag-lens` and `npx playwright install chromium`. Optional but recommended for journeys and logins: `npm install -D agent-browser`, so the agent can scout pages it does not know.
 2. Install the audit skill: `npx wick-ag-lens install-skill`.
 3. Ask your agent: *"Audit the accessibility of <URL>. Audit the page after each step of this journey: <steps>. Scope: WCAG 2.0 and 2.1, levels A and AA. Use the wick-ag-lens skill."*
 4. You get a health summary, what each step changed, and a remediation table (selector, HTML and fix for every finding). Nothing in your project is edited.
@@ -569,7 +569,7 @@ Special thanks to the following individuals whose work, feedback, and testing re
 ## Changelog
 
 ### v3.1.0: The Self-Healing Update
-- **Opt-in self-healing skill (`wick-ag-lens-self-heal`):** audits a page or a user journey, patches the source files and re-audits to confirm. It runs only from its slash command, `/wick-ag-lens-self-heal`, and follows built-in guardrails: no "fixing" by hiding things, no invented content, and anything that needs a decision is escalated.
+- **Opt-in self-healing skill (`wick-ag-lens-self-heal`):** audits a page or a user journey, patches the source files and re-audits to confirm. It runs only from its slash command, `/wick-ag-lens-self-heal`, and follows built-in guardrails: no "fixing" by hiding things, no invented content, a failing colour is only adjusted minimally and reported, and anything that needs a decision is escalated.
 - **`install-skill` command:** `npx wick-ag-lens install-skill` installs the audit skill into `.claude/skills/`; add `--self-heal`, `--all` or `--global`.
 - **Shorter audit skill:** `wick-ag-lens` is less than half its old size, says when not to use it, and never edits files.
 - **Tidewell Goods sample shop:** a deliberately broken 8-page shop (`samples/broken-shop/`) where every one of the 55 audits finds something, with a disposable-copy command for trying the healer.

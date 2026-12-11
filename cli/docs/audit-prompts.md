@@ -12,7 +12,8 @@ fix for every finding. It is **read-only**: it never edits your files. To fix th
    npx playwright install chromium
    ```
 2. Install the skill: `npx wick-ag-lens install-skill`. Add `--global` to install it for all your projects.
-3. Make sure the page answers at its URL. For a local app, start it first.
+3. **Optional, recommended for journeys and logins:** `npm install -D agent-browser`, then `npx agent-browser doctor`. It lets the agent scout pages it does not know. Without it, the agent can still audit pages whose selectors it already knows (it falls back to Playwright MCP if you have it; with neither, it tells you what is missing).
+4. Make sure the page answers at its URL. For a local app, start it first.
 
 Unlike the healing skill, this skill does not need a slash command. Ask in plain words, and say "use the
 wick-ag-lens skill" so the agent picks it.

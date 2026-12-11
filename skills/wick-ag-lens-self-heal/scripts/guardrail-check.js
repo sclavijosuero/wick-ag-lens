@@ -148,7 +148,7 @@ for (const rel of afterFiles) {
     }
   }
   const cb = colorMatches(rel, before); const ca = colorMatches(rel, after);
-  for (const x of extra(cb, ca)) findings.push({ level: 'REVIEW', rule: 'new-colour', guardrail: 4, file: rel, line: lineOf(after, x.index), text: x.key, note: 'adds a colour value: use an existing design token if the project has one' });
+  for (const x of extra(cb, ca)) findings.push({ level: 'REVIEW', rule: 'new-colour', guardrail: 4, file: rel, line: lineOf(after, x.index), text: x.key, note: 'adds a colour value: use an existing token if one passes; otherwise only a minimal lightness change of the failing colour is allowed, and it must be listed under "Colours changed"' });
 
   // ids and test hooks that disappeared
   const ids = (t) => new Set(matches(t, /\bid\s*=\s*["']([^"']+)["']/gi).map((m) => m[1]));
