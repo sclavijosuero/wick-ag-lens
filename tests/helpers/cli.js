@@ -2,7 +2,8 @@ const { execFile } = require('child_process');
 const { test } = require('@playwright/test');
 const { cliEntry, pkgDir } = require('./paths');
 
-// The CLI prints "[Audit] ..." progress lines, then pretty-printed JSON.
+// The CLI prints the JSON report on stdout (progress lines go to stderr). Files saved by 3.0.0 have "[Audit] ..."
+// lines in front of the JSON, so this still reads from the first line that is exactly "{".
 function extractJson(stdout) {
   const start = stdout.search(/^\{$/m);
   if (start === -1) throw new Error(`No JSON found in CLI output:\n${stdout}`);

@@ -194,7 +194,7 @@ window.A11Y_CONFIG = {
                             info: {
                                 what: "Flags <code>&lt;img&gt;</code> elements completely lacking an <code>alt</code> attribute, and explicitly separates 1x1 tracking pixels.",
                                 why: "<strong>Screen readers will read the raw image filename or URL</strong> if the <code>alt</code> attribute is missing. For hidden tracking pixels, this results in a highly disruptive announcement of a massive tracking URL. <br><br><a href='https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html' target='_blank'>WCAG 1.1.1: Non-text Content</a>",
-                                fix: "Add an <code>alt</code> attribute. For content images, provide a brief description. For tracking pixels and decorative images, provide an empty <code>alt=\"\"</code> attribute or add <code>aria-hidden=\"true\"</code> to the container."
+                                fix: "Add an <code>alt</code> attribute. For content images, provide a brief description. For tracking pixels and decorative images, provide exactly <code>alt=\"\"</code> (not spaces: see Blank Alt Text) or add <code>aria-hidden=\"true\"</code> to the container."
                             },
                             customHighlight: (el, drawHighlight) => {
                                 const rect = el.getBoundingClientRect();
@@ -252,6 +252,64 @@ window.A11Y_CONFIG = {
                                     drawHighlight(el, "#1a73e8", `Redundant alt: "${cleanAlt}"`, "bad"); return true;
                                 } return false;
                             }
+                        },
+                        {
+                            id: "v-blank-alt",
+
+                            detection: "rule",
+                            label: "Blank Alt Text",
+                            desc: "Images whose <code>alt</code> contains only spaces",
+                            severity: "Serious",
+                            wcag: [{ version: "2.0", level: "A" }],
+                            selector: "img[alt]",
+                            legends: [{ label: "Violation", color: "#d93025", type: "bad" }],
+                            info: {
+                                what: "Flags <code>&lt;img&gt;</code> elements whose <code>alt</code> is not empty but holds only spaces or other whitespace (for example <code>alt=\" \"</code>). An exactly empty <code>alt=\"\"</code> is not flagged here.",
+                                why: "<strong>A blank alt is neither a description nor a clean 'decorative' marker.</strong> Only <code>alt=\"\"</code> tells assistive technology to skip an image. Browsers and screen readers handle a whitespace-only value differently: some skip the image, others announce it as 'image' or read the file name. It is also a common way to make a scanner stop reporting a missing alt without describing the image." + "<br><br><a href='https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html' target='_blank'>WCAG 1.1.1: Non-text Content</a>",
+                                fix: "If the image is decorative, use exactly <code>alt=\"\"</code>. If it carries information, write a short description of what it shows or what it does (for an image inside a link or button, the destination or action)."
+                            },
+                            customHighlight: (el, drawHighlight) => {
+                                const alt = el.getAttribute("alt");
+                                if (alt !== "" && alt.trim() === "") { drawHighlight(el, "#d93025", "Blank alt (spaces only)", "bad"); return true; }
+                                return false;
+                            }
+                        },
+                        {
+                            id: "v-suspicious-empty-alt",
+
+                            detection: "best-effort",
+
+                            detectionNote: "Cannot know whether an image is decorative. It reports an exactly empty alt only when the image is the only content of a link or button, has a title attribute, or is large (at least 150 by 150 px). A large decorative banner is reported although it is correct, and a small meaningful image with an empty alt is not found.",
+                            label: "Suspicious Empty Alt",
+                            desc: "Images with an empty <code>alt</code> that look like content, not decoration",
+                            severity: "Moderate",
+                            wcag: [{ version: "2.0", level: "A" }],
+                            selector: "img[alt='']",
+                            legends: [{ label: "Check: looks meaningful", color: "#f29900", type: "warn" }],
+                            info: {
+                                what: "Flags <code>&lt;img alt=\"\"&gt;</code> elements that look like content: the image is the only content of a link or button, has a <code>title</code> attribute, or is large (at least 150 by 150 px). Images with <code>role=\"presentation\"</code>, <code>role=\"none\"</code> or <code>aria-hidden</code>, and 1x1 tracking pixels, are skipped.",
+                                why: "<strong>An empty alt tells assistive technology to ignore the image.</strong> That is correct for decoration, but if the image is the only content of a link, the link has no name; if it shows a product, a chart or a person, the information is lost. An empty alt is also a common way to silence a missing-alt report. This audit cannot judge intent, so each result needs a person to confirm that the image really is decorative." + "<br><br><a href='https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html' target='_blank'>WCAG 1.1.1: Non-text Content</a>",
+                                fix: "If the image is decorative, keep <code>alt=\"\"</code> (and make sure the same information is in nearby text). If it conveys content or is the only content of a link or button, give it a short description, or for a link or button the destination or action."
+                            },
+                            customHighlight: (el, drawHighlight) => {
+                                if (el.getAttribute("alt") !== "") return false;
+                                const role = (el.getAttribute("role") || "").toLowerCase();
+                                if (role === "presentation" || role === "none" || el.closest("[aria-hidden='true']")) return false;
+                                const rect = el.getBoundingClientRect();
+                                if (rect.width <= 2 && rect.height <= 2) return false;
+                                let reason = "";
+                                const host = el.closest("a[href], button, [role='button'], [role='link']");
+                                if (host) {
+                                    const text = (host.innerText || host.textContent || "").trim();
+                                    const otherNamedImage = Array.from(host.querySelectorAll("img[alt]")).some((i) => i !== el && i.getAttribute("alt").trim() !== "");
+                                    const named = text !== "" || otherNamedImage || host.hasAttribute("aria-label") || host.hasAttribute("aria-labelledby") || host.hasAttribute("title");
+                                    if (!named) reason = "only content of a link/button";
+                                }
+                                if (!reason && (el.getAttribute("title") || "").trim() !== "") reason = "has a title";
+                                if (!reason && rect.width >= 150 && rect.height >= 150) reason = "large image";
+                                if (!reason) return false;
+                                drawHighlight(el, "#f29900", `Empty alt, check: ${reason}`, "warn"); return true;
+                            }
                         }
                     ]
                 },
@@ -270,7 +328,7 @@ window.A11Y_CONFIG = {
                             selector: "a[href]",
                             legends: [{ label: "Violation", color: "#d93025", type: "bad" }],
                             info: {
-                                what: "Flags <code>&lt;a&gt;</code> tags lacking readable text or accessible ARIA names.",
+                                what: "Flags <code>&lt;a&gt;</code> tags lacking readable text or accessible ARIA names. A child image with any <code>alt</code> attribute counts as a name, even <code>alt=\"\"</code>; a link whose only content is such an image is reported by Suspicious Empty Alt.",
                                 why: "<strong>Screen readers will default to reading the raw URL path</strong> out loud, which is often confusing and excessively long. <br><br><a href='https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html' target='_blank'>WCAG 2.4.4: Link Purpose (In Context)</a>",
                                 fix: "Provide visible inner text for the link. If the link only contains an icon, add an <code>aria-label</code> or visually hidden text (e.g., <code>&lt;span class=\"sr-only\"&gt;</code>) describing the destination."
                             },
@@ -402,7 +460,7 @@ window.A11Y_CONFIG = {
                             selector: "button, [role='button']",
                             legends: [{ label: "Violation", color: "#d93025", type: "bad" }],
                             info: {
-                                what: "Flags buttons with no internal text, missing an <code>aria-label</code>, or lacking a child image with an <code>alt</code> attribute.",
+                                what: "Flags buttons with no internal text, missing an <code>aria-label</code>, or lacking a child image with an <code>alt</code> attribute. A child image with any <code>alt</code> attribute counts as a name, even <code>alt=\"\"</code>; a button whose only content is such an image is reported by Suspicious Empty Alt.",
                                 why: "<strong>Screen readers will only announce 'Button'</strong>, providing zero context about what clicking the button will actually do. <br><br><a href='https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html' target='_blank'>WCAG 4.1.2: Name, Role, Value</a>",
                                 fix: "Provide visible text inside the button. If the button only uses an icon, add an <code>aria-label=\"Action Description\"</code>."
                             },
@@ -1098,13 +1156,14 @@ window.A11Y_CONFIG = {
                             legends: [
                                 { label: "Has Alt", color: "#1a73e8", type: "has" },
                                 { label: "Decorative", color: "#5f6368", type: "dec" },
+                                { label: "Blank (spaces only)", color: "#d93025", type: "blank" },
                                 { label: "Missing", color: "#d93025", type: "miss" },
                                 { label: "Tracking Pixel", color: "#9c27b0", type: "tracking" } 
                             ],
                             info: {
                                 what: "Extracts and visually prints the <code>alt</code> text directly over all <code>&lt;img&gt;</code> elements, and explicitly segregates 1x1 tracking pixels.",
                                 why: "<strong>Allows rapid visual auditing of alternative text descriptions</strong> without needing to inspect the DOM manually. <br><br><a href='https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html' target='_blank'>WCAG 1.1.1: Non-text Content</a>",
-                                fix: "Review the visually printed text. Ensure active images accurately describe their content or destination, and decorative layout/tracking images correctly use empty alt text (<code>alt=\"\"</code>)."
+                                fix: "Review the visually printed text. Ensure active images accurately describe their content or destination, and decorative layout/tracking images correctly use exactly empty alt text (<code>alt=\"\"</code>); an alt with only spaces is shown as Blank."
                             },
                             customHighlight: (el, drawHighlight) => {
                                 const rect = el.getBoundingClientRect();
@@ -1118,8 +1177,10 @@ window.A11Y_CONFIG = {
 
                                 if (!el.hasAttribute("alt")) {
                                     drawHighlight(el, "#d93025", "Missing alt", "miss");
-                                } else if (el.getAttribute("alt").trim() === "") {
+                                } else if (el.getAttribute("alt") === "") {
                                     drawHighlight(el, "#5f6368", 'alt=""', "dec");
+                                } else if (el.getAttribute("alt").trim() === "") {
+                                    drawHighlight(el, "#d93025", "alt=\"\" blank (spaces only)", "blank");
                                 } else {
                                     const cleanAlt = el.getAttribute("alt").replace(/\s+/g, " ").trim();
                                     drawHighlight(el, "#1a73e8", `alt="${cleanAlt}"`, "has");

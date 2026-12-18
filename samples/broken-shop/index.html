@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tidewell Goods | Everyday gear for water, trail and coffee</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+{{header}}
+
+<!-- BROKEN: no <main> landmark on the home page -->
+<div id="content">
+
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Gear for the long way round</h1>
+        <p class="hero-sub">Bags, watches, audio and desk things that last longer than the trip.</p>
+        <p class="row">
+          <a class="btn btn-accent" href="products.html">Shop now</a>
+          <a class="btn btn-ghost" href="products.html" aria-label="Browse everything">Browse the collection</a>
+          <a href="help.html" tabindex="5">Read more</a>
+        </p>
+      </div>
+      <!-- Autoplaying video with no captions. It has no source file on purpose (poster only) to keep the repo small. -->
+      <video autoplay muted loop playsinline poster="images/deco-beans.jpg" width="480" height="360"></video>
+    </div>
+  </section>
+
+  <div role="presentation" aria-label="Decorative wave divider" style="height:10px;background:linear-gradient(90deg,#1f8a8a,#12304a)"></div>
+  <span role="none" aria-labelledby="featured-heading" style="display:block;height:1px"></span>
+
+  <section class="section">
+    <div class="wrap">
+      <h3 id="featured-heading">Featured this week</h3>
+      <div class="grid grid-3">
+
+        <div class="card">
+          <img src="images/product-backpack.jpg">
+          <div class="card-body">
+            <div class="card-title">Trail Pack 50L</div>
+            <div><span class="stars">&#9733;&#9733;&#9733;&#9733;&#9734;</span> <span class="muted">(128)</span></div>
+            <div class="price">$129.00 <span class="price-old">$159.00</span></div>
+            <span class="badge">Best seller</span>
+            <a href="#" class="btn" onclick="addToCart('Trail Pack 50L'); return false;">Add to cart</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <img src="images/product-watch.jpg" alt="photo of a watch">
+          <div class="card-body">
+            <div class="card-title">Harbor Chronograph Watch</div>
+            <div><span class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span> <span class="muted">(54)</span></div>
+            <div class="price">$249.00</div>
+            <span class="badge">New</span>
+            <div class="btn" onclick="addToCart('Harbor Chronograph Watch')">Add to cart</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <img src="images/product-sunglasses.jpg" alt="image">
+          <div class="card-body">
+            <div class="card-title">Sol Gradient Sunglasses</div>
+            <div><span class="stars">&#9733;&#9733;&#9733;&#9733;&#9734;</span> <span class="muted">(31)</span></div>
+            <div class="price">$159.00</div>
+            <button class="btn" aria-label="Purchase" onclick="addToCart('Sol Gradient Sunglasses')">Add to cart</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <img src="images/product-headphones.jpg">
+          <div class="card-body">
+            <div class="card-title">Studio Headphones</div>
+            <div class="price">$89.00</div>
+            <button class="btn btn-tiny" onclick="addToCart('Studio Headphones')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg></button>
+            <a href="product.html" target="_blank">Learn more</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="background:#fafbfc">
+    <div class="wrap">
+      <div class="section-title" style="font-size:26px;font-weight:700;margin-bottom:14px">Shop by category</div>
+      <div class="grid grid-3">
+        <div class="category-tile" onclick="location.href='products.html#bags'">
+          <img src="images/product-backpack.jpg">
+          <span>Bags &amp; travel</span>
+        </div>
+        <div class="category-tile" onclick="location.href='products.html#home'">
+          <img src="images/product-notebook.jpg" alt=" ">
+          <span>Home &amp; desk</span>
+        </div>
+        <div class="category-tile" onclick="location.href='products.html#tech'">
+          <img src="images/product-headphones.jpg" alt="Studio headphones on a white background">
+          <span>Tech &amp; audio</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid grid-2">
+      <div>
+        <h2>Limited drop: Aero Run Sneakers</h2>
+        <img src="images/product-sneakers.jpg" alt="" width="320" style="border-radius:10px">
+        <p>Sold so far:</p>
+        <div class="bar" role="progressbar" aria-valuenow="68" aria-valuemin="0" aria-valuemax="100"><i style="width:68%"></i></div>
+        <p class="hint">Only a few pairs left at this price.</p>
+        <p><strong id="countdown" aria-live="polite">Ends in 02:14:09</strong></p>
+        <button class="btn" aria-pressed="false" onclick="flip(this); showToast('We will remind you')">Remind me</button>
+      </div>
+      <div>
+        <h2>What customers say</h2>
+        <div class="carousel" aria-roledescription="carousel" aria-label="Customer reviews">
+          <button class="prev" onclick="slide(-1)"></button>
+          <div class="slide active" role="group" aria-roledescription="slide">
+            <blockquote>&ldquo;The pack survived three weeks of rain and still looks new.&rdquo;<br><span class="muted">Dana, verified buyer</span></blockquote>
+          </div>
+          <div class="slide" role="group" aria-roledescription="slide">
+            <blockquote>&ldquo;Fast shipping and the coffee sampler is excellent.&rdquo;<br><span class="muted">Luis, verified buyer</span></blockquote>
+          </div>
+          <div class="slide" role="group" aria-roledescription="slide">
+            <blockquote>&ldquo;Comfortable headphones for the price.&rdquo;<br><span class="muted">Mina, verified buyer</span></blockquote>
+          </div>
+          <button class="next" onclick="slide(1)"></button>
+          <div class="dots"><span onclick="slide(1)"></span><span onclick="slide(1)"></span><span onclick="slide(1)"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="banner-wood">
+    <div class="wrap row">
+      <img src="images/deco-beans.jpg" width="120" height="90" style="border-radius:8px;object-fit:cover">
+      <div style="flex:1">
+        <div class="section-title" style="font-size:24px;font-weight:700">Our coffee story</div>
+        <p>We roast in small batches and ship within two days. <a href="help.html" style="color:#cfe">Click here</a> to see how we choose our farms.</p>
+      </div>
+      <img src="images/deco-fern.jpg" alt="" width="90" height="90" style="border-radius:50%;object-fit:cover">
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Why shop with us</h2>
+      <div class="grid grid-3">
+        <div>
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1f8a8a" stroke-width="2"><path d="M3 7h13v10H3zM16 10h4l2 3v4h-6z"/></svg>
+          <h4>Free shipping</h4>
+          <p>On every order over $60, tracked from our door to yours.</p>
+        </div>
+        <div>
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1f8a8a" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6M4 4v5h5"/></svg>
+          <h4>Free returns</h4>
+          <p>Changed your mind? Send it back within 30 days.</p>
+        </div>
+        <div>
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1f8a8a" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg>
+          <h4>Secure checkout</h4>
+          <p>Your payment details are encrypted end to end.</p>
+        </div>
+      </div>
+
+      <h2 style="margin-top:30px">Delivery times</h2>
+      <table>
+        <tr><td>Standard</td><td>3 to 5 days</td><td>Free over $60</td></tr>
+        <tr><td>Express</td><td>1 to 2 days</td><td>$12.00</td></tr>
+        <tr><td>Pick up in store</td><td>Same day</td><td>Free</td></tr>
+      </table>
+
+      <h2 style="margin-top:30px">How an order works</h2>
+      <ol>
+        <li>Pick your gear and add it to the cart.</li>
+        <li>Check out as a guest or with your account.</li>
+        <li>We pack it the same day and email you the tracking link.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" style="background:#fafbfc">
+    <div class="wrap grid grid-2">
+      <div>
+        <h2>Visit our store</h2>
+        <iframe src="store-map.html" width="100%" height="220" style="border:1px solid #d9dfe5"></iframe>
+        <p><a href="https://example.com/directions" target="_blank">Get directions</a> &middot;
+           <a href="https://example.com/events" target="_blank" aria-label="Store events (opens in a new tab)">Store events</a></p>
+      </div>
+      <div>
+        <h2>Opening hours</h2>
+        <iframe src="store-map.html?hours=1" title="Store opening hours" width="100%" height="120" style="border:1px solid #d9dfe5"></iframe>
+        <h2 style="margin-top:18px">Get 10% off</h2>
+        <form action="/subscribe" method="post">
+          <input id="home-email" type="email" name="email" placeholder="Your email" autocomplete="email">
+          <input id="home-zip" type="text" name="zip" placeholder="ZIP code" autocomplete="postal-code" style="margin-top:8px">
+          <button class="btn btn-accent" type="submit" style="margin-top:8px">Send me the code</button>
+          <button class="btn btn-ghost" type="button" onclick="openModal('club-modal')" aria-haspopup="dialog">Join the club</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+{{footer}}
+{{overlays}}
+<script src="js/app.js"></script>
+</body>
+</html>

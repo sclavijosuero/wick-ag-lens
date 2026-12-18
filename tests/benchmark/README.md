@@ -85,6 +85,8 @@ A second, separate measurement: the same purchase journey on this shop, run thro
 | :-- | :-- |
 | The runs (arms), prompts and expected routes, defined once | `skill-eval/arms.js` |
 | Scores one finished in-session subagent run from its transcript and saved report (route, tokens, estimated cost, steps, format checklist, fidelity). No LLM: `node tests/benchmark/skill-eval/score-subagent.js <agentId> <runId> <sonnet\|haiku\|opus> [saved-report-path]` (the optional path copies the agent's saved report into the run folder) | `skill-eval/score-subagent.js` |
+| The journey as CLI steps, and the per-step score: `report.golden` (`matched` of 11 steps, in order, with the same new / resolved counts per audit; `exact` when there are no extra steps). A run that drove the journey wrong can still list the same set of audits, so `distinctAudits` alone does not show it | `skill-eval/golden.js` |
+| The frozen per-step result of that journey (two identical CLI runs). Regenerate with `FIXTURE_PORT=4470 node tests/fixtures/server.js`, then `node tests/benchmark/skill-eval/regenerate-reference.js` | `skill-eval/reference.js`, `skill-eval/regenerate-reference.js` |
 | Headless runner (`claude -p` in a clean scratch project, exact tool sets per arm, cost cap and ledger) and its project builder. **Not used yet**: Claude Code refused `--strict-mcp-config` under an enterprise MCP policy, so the first evaluation ran as in-session subagents | `skill-eval/run.js`, `skill-eval/make-project.js` |
 
 Limits of the first evaluation: only the route reachable in that session (Tier 2 + CLI) was exercised, the agents were told to read the skill file, and costs are estimated from transcripts.

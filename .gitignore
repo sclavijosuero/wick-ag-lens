@@ -13,3 +13,12 @@
 
 # Raw outputs of guided benchmark runs (kept locally, about 420 KB each)
 /tests/benchmark/guided-runs/*/wick-output.json
+
+# Disposable copy of samples/broken-shop used by the self-healing skill (see samples/broken-shop/sandbox.mjs)
+/.heal-sandbox/
+
+# Copies of the agent skills installed here by "install-skill" (the real skills are in /skills)
+/.claude/skills/
+
+# Packed copies of the package made with npm pack (for testing an install)
+*.tgz

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- BROKEN: no lang attribute, an empty <title>, no <meta charset>, and the server sends this page as iso-8859-1 (not UTF-8).
+     Keep this file ASCII only. -->
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+{{header}}
+
+<div class="section">
+  <div class="wrap">
+    <h1>Help centre</h1>
+    <p class="hint">Updated 1 December 2026. <abbr>FAQ</abbr> for orders, shipping and returns.</p>
+
+    <h4 id="shipping">Shipping</h4>
+    <table>
+      <tr><td>Region</td><td>Standard</td><td>Express</td></tr>
+      <tr><td>United States</td><td>3 to 5 days</td><td>1 to 2 days</td></tr>
+      <tr><td>Canada</td><td>5 to 8 days</td><td>3 to 4 days</td></tr>
+      <tr><td>Mexico</td><td>7 to 10 days</td><td>Not available</td></tr>
+    </table>
+
+    <div class="heading" style="font-size:22px;font-weight:700;margin-top:24px" id="returns">Returns</div>
+    <ol>
+      <li>Start your return from <a href="account.html">your account</a>.</li>
+      <li>Print the free label and pack the item.</li>
+      <li>Drop it at any carrier point. Refunds arrive in 5 business days.</li>
+    </ol>
+
+    <h2 id="sizes">Size guide</h2>
+    <dl>
+      <dt>Small (40 L)</dt><dd>Weekend trips, torso under 45 cm.</dd>
+      <dt>Large (50 L)</dt><dd>Week-long trips, torso 45 cm and over.</dd>
+    </dl>
+    <p>Not sure? As the guides say in German: <span lang="de">Im Zweifel eine Nummer groesser.</span> (When in doubt, size up.)</p>
+
+    <h2>Frequently asked questions</h2>
+    <button class="acc-head" aria-expanded="false" aria-controls="faq-1" onclick="toggleAcc(this)">Where is my order?</button>
+    <div class="acc-body" id="faq-1">Open <a href="account.html">your account</a> and choose Orders for live tracking.</div>
+    <button class="acc-head" aria-expanded="false" aria-controls="faq-2" onclick="toggleAcc(this)">Can I change my address?</button>
+    <div class="acc-body" id="faq-2">Yes, until the order is packed. Contact us as soon as you can.</div>
+    <div class="acc-head" onclick="toggleAcc(this)">Do you ship gift cards?</div>
+    <div class="acc-body">Gift cards are not available yet.</div>
+
+    <h2 style="margin-top:24px">Listen: how we pack your order</h2>
+    <!-- Autoplaying audio, no source file on purpose -->
+    <audio controls autoplay></audio>
+
+    <h2 style="margin-top:24px">Watch: packing a Trail Pack</h2>
+    <!-- Captioned video (no source file on purpose, poster only) -->
+    <video controls poster="images/product-backpack.jpg" width="400" height="225">
+      <track kind="captions" src="captions/pack-demo.vtt" srclang="en" label="English">
+    </video>
+
+    <p style="margin-top:20px"><a href="https://example.com/terms" target="_blank">Terms of sale</a> |
+       <a href="https://example.com/cookies" target="_blank" aria-label="Cookie policy (opens in a new window)">Cookie policy</a></p>
+  </div>
+</div>
+
+{{footer}}
+{{overlays}}
+<script src="js/app.js"></script>
+</body>
+</html>

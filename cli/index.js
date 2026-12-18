@@ -2,6 +2,13 @@
 import { Command } from 'commander';
 import { WICKScanner } from './scanner.js';
 import catalog from './audit-catalog.cjs';
+import summary from './report-summary.cjs';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const program = new Command();
 
@@ -20,7 +27,7 @@ const parseStep = (raw) => {
 program
   .name('wick-ag-lens')
   .description('Headless CLI for WICK-AG-Lens with Hierarchical Action-State Timeline')
-  .version('3.0.0');
+  .version('3.1.0');
 
 program.command('audit <url>')
   .description('Run an accessibility baseline audit against a URL')
@@ -41,6 +48,7 @@ program.command('audit <url>')
   .option('--auth-script <path>', 'Path to a custom JavaScript module exporting an async login function')
   .option('-i, --interactive', 'Launches a visible browser for 30 seconds to manually solve Captchas/MFA or Cookie banners')
   .option('-a, --auth-state <path>', 'Path to save (or load) a Playwright storage state JSON file (cookies/localStorage)')
+  .option('-o, --output <file>', 'Save the full JSON report to this file and print a short summary (every new finding with its selectors) instead')
   .action(async (url, options) => {
       // An id that does not exist would otherwise run nothing and report "no issues", which looks like a pass
       if (options.audits) {
@@ -52,16 +60,21 @@ program.command('audit <url>')
       }
 
       const scanner = new WICKScanner();
-      
+      // What is running, so a failure can say which step broke. Step 1 is the page load.
+      let current = { step: 1, stage: 'setup', interaction: { action: 'navigate', selector: 'Initial Page Load' } };
+      let failure = null;
+
+      try {
       await scanner.init({
           ...options,
           width: options.width,
           height: options.height
       });
 
-      console.log(`[Audit] Preparing scan on ${url} at ${options.width || 1280}x${options.height || 800}...`);
-      
+      console.error(`[Audit] Preparing scan on ${url} at ${options.width || 1280}x${options.height || 800}...`);
+
       // 1. Pre-Audit Authentication Pipeline
+      current.stage = 'login';
       let loggedInHere = false; // true when this run performed a login (script or steps)
       if (options.authScript) {
           await scanner.authenticateWithScript(options.authScript);
@@ -87,20 +100,20 @@ program.command('audit <url>')
       if (loggedInHere && options.authState) {
           const saved = await scanner.saveAuthState(options.authState);
           if (saved.saved) {
-              console.log(`[Auth] Saved session state to ${saved.path} (${saved.cookies} cookies, ${saved.origins} origins with localStorage).`);
+              console.error(`[Auth] Saved session state to ${saved.path} (${saved.cookies} cookies, ${saved.origins} origins with localStorage).`);
           } else {
-              console.log(`[Auth] Login produced no cookies or localStorage; NOT writing ${saved.path}. Check the credentials/steps.`);
+              console.error(`[Auth] Login produced no cookies or localStorage; NOT writing ${saved.path}. Check the credentials/steps.`);
           }
       }
 
       if (options.interactive) {
-          console.log("Interactive mode: Loading page. You have 30 seconds to clear cookie banners...");
+          console.error("Interactive mode: Loading page. You have 30 seconds to clear cookie banners...");
           await scanner.navigateSafely(url);
           await scanner.page.waitForTimeout(30000); 
           
           if (options.authState) {
               await scanner.context.storageState({ path: options.authState });
-              console.log(`[Auth] Saved cookie/session state to ${options.authState}`);
+              console.error(`[Auth] Saved cookie/session state to ${options.authState}`);
           }
       }
 
@@ -114,22 +127,74 @@ program.command('audit <url>')
       const screenshotQuality = options.screenshotQuality ?? 70;
       
       // 3. Execute Baseline Audit (Step 1)
+      current.stage = 'baseline';
       await scanner.runBaseline(url, filters, options.screenshot, {
           waitMs: options.waitMs,
           waitForSelector: options.waitForSelector
       }, screenshotQuality);
-      
+
       // 4. Execute Post-Baseline Audited Interaction Steps (Step 2+)
       if (options.step && options.step.length > 0) {
           const interactionSteps = options.step.map(parseStep);
-          for (const step of interactionSteps) {
-              console.log(`[Audit] Executing step (${step.action}): ${step.target || 'active'}...`);
+          for (const [i, step] of interactionSteps.entries()) {
+              current = { step: i + 2, stage: 'step', interaction: { action: step.action, selector: step.target || 'active', ...(step.value !== undefined ? { value: step.value } : {}) } };
+              console.error(`[Audit] Executing step ${i + 2} (${step.action}): ${step.target || 'active'}...`);
               await scanner.interactAndAudit(step, filters, options.screenshot, screenshotQuality);
           }
       }
+      } catch (err) {
+          // Keep every step audited so far: the report is still written, with an "error" entry, and the exit code is 1
+          failure = err;
+          const interaction = { ...current.interaction };
+          if (interaction.action === 'fill') delete interaction.value; // may be a password
+          current.interaction = interaction;
+          console.error(`[Audit] Step ${current.step} failed (${current.stage}): ${err.message}`);
+      } finally {
+          await scanner.close().catch(() => {});
+      }
 
-      console.log(JSON.stringify(scanner.getAuditTrail(), null, 2));
-      await scanner.close();
+      const report = scanner.getAuditTrail();
+      if (failure) {
+          report.error = { step: current.step, stage: current.stage, interaction: current.interaction, message: String(failure.message || failure).split('\n')[0] };
+      }
+      if (options.output) {
+          const file = path.resolve(options.output);
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, JSON.stringify(report));
+          console.error(`[Audit] Full report saved to ${file}`);
+          console.log(summary.formatSummary(report));
+      } else {
+          console.log(JSON.stringify(report, null, 2));
+      }
+      if (failure) process.exitCode = 1;
+  });
+
+program.command('summary <file>')
+  .description('Print a short view of a saved report: per step, every new finding with its audit id, severity and selectors')
+  .option('--audit <ids>', 'Show every element of these audits (comma-separated ids): selector, HTML snippet, issue, and how to fix it')
+  .option('--step <n>', 'Only this step number', (v) => parseInt(v, 10))
+  .option('--informative', 'Also list informative/structure findings (default: violations and warnings only)')
+  .option('--json', 'Print the summary as compact JSON instead of text')
+  .action((file, options) => {
+      let report;
+      try {
+          report = summary.parseReport(fs.readFileSync(file, 'utf8'));
+      } catch (err) {
+          console.error(`Cannot read ${file}: ${err.message}`);
+          process.exit(1);
+      }
+      const opts = { step: options.step, informative: Boolean(options.informative) };
+      if (options.audit) {
+          const ids = options.audit.split(',').map(s => s.trim()).filter(Boolean);
+          const unknown = catalog.unknownIds(ids);
+          if (unknown.length) {
+              console.error(catalog.unknownIdsMessage(unknown, 'Run "npx wick-ag-lens audits" to list the valid ids.'));
+              process.exit(1);
+          }
+          console.log(ids.map(id => summary.formatAuditDetails(report, id, opts)).join('\n\n' + '-'.repeat(60) + '\n\n'));
+      } else {
+          console.log(options.json ? JSON.stringify(summary.summaryJson(report, opts), null, 2) : summary.formatSummary(report, opts));
+      }
   });
 
 program.command('audits')
@@ -146,6 +211,34 @@ program.command('audits')
       }
       const audits = catalog.listAudits({ ids, details: Boolean(options.details) });
       console.log(options.json ? JSON.stringify(audits, null, 2) : catalog.formatTable(audits, { details: Boolean(options.details) }));
+  });
+
+program.command('install-skill')
+  .description('Copy the bundled agent skill(s) into .claude/skills/ (default: the read-only audit skill)')
+  .option('--self-heal', 'Install only the opt-in autonomous self-healing skill (it edits source files)')
+  .option('--all', 'Install both the read-only audit skill and the self-healing skill')
+  .option('-g, --global', 'Install to ~/.claude/skills/ instead of the current project')
+  .action((options) => {
+      const names = options.all
+          ? ['wick-ag-lens', 'wick-ag-lens-self-heal']
+          : options.selfHeal ? ['wick-ag-lens-self-heal'] : ['wick-ag-lens'];
+      const targetRoot = options.global
+          ? path.join(os.homedir(), '.claude', 'skills')
+          : path.join(process.cwd(), '.claude', 'skills');
+      for (const name of names) {
+          const src = path.join(__dirname, 'skills', name);
+          if (!fs.existsSync(src)) {
+              console.error(`Skill not found in this package: ${src}`);
+              process.exit(1);
+          }
+      }
+      for (const name of names) {
+          const dest = path.join(targetRoot, name);
+          fs.mkdirSync(targetRoot, { recursive: true });
+          fs.rmSync(dest, { recursive: true, force: true }); // replace, so files removed from the skill do not linger
+          fs.cpSync(path.join(__dirname, 'skills', name), dest, { recursive: true, force: true });
+          console.log(`Installed ${name} -> ${dest}`);
+      }
   });
 
 program.parse();

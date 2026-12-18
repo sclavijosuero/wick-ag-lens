@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>All products | Tidewell Goods</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+{{header}}
+
+<main class="section">
+  <div class="wrap">
+    <h1>All products</h1>
+    <p class="muted">Showing 9 of 9 items. <span class="tooltip" tabindex="0" aria-describedby="tip-shipping">Why these prices?</span></p>
+
+    <div class="grid" style="grid-template-columns: 250px 1fr; align-items:start">
+
+      <aside>
+        <h4>Filters</h4>
+
+        <fieldset>
+          <label for="sort-by">Sort</label>
+          <select id="sort-by">
+            <option>Featured</option>
+            <option>Price: low to high</option>
+            <option>Price: high to low</option>
+          </select>
+        </fieldset>
+
+        <fieldset id="cat-filter">
+          <p><input type="checkbox" id="f-bags"> Bags &amp; travel</p>
+          <p><input type="checkbox" id="f-tech"> Tech &amp; audio</p>
+          <p><input type="checkbox" id="f-home"> Home &amp; desk</p>
+        </fieldset>
+
+        <fieldset>
+          <p>Max price</p>
+          <div role="slider" tabindex="0" aria-valuenow="120" aria-valuemin="0" aria-valuemax="300" aria-valuetext="$120" style="height:8px;background:#cfd6dd;border-radius:4px"></div>
+          <span id="price">$120</span>
+        </fieldset>
+
+        <fieldset>
+          <p>Rating</p>
+          <input type="radio" name="rating" value="4"> 4 stars and up<br>
+          <input type="radio" name="rating" value="3"> 3 stars and up
+        </fieldset>
+
+        <p><span class="switch on" role="switch" onclick="flip(this)"></span> In stock only</p>
+        <p><span class="switch" role="switch" aria-checked="false" onclick="flip(this)"></span> On sale</p>
+
+        <label for="zip-check">Check delivery</label>
+        <input id="zip-check" type="text" placeholder="ZIP code" autocomplete="zipcode">
+      </aside>
+
+      <section>
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <div class="p heading" style="font-size:20px;font-weight:700">Everything in stock</div>
+          <div class="row">
+            <button class="btn btn-ghost btn-tiny" aria-pressed="true" onclick="flip(this)">Grid</button>
+            <button class="btn btn-ghost btn-tiny" aria-pressed="false" onclick="flip(this)">List</button>
+            <button class="btn btn-ghost btn-tiny" aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-menu-missing">Sort &#9662;</button>
+          </div>
+        </div>
+
+        <div class="grid grid-3" id="bags">
+          <article class="card">
+            <img src="images/product-backpack.jpg">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Trail Pack 50L</a></h2>
+              <div class="price">$129.00</div>
+              <button class="btn" id="add-btn" onclick="addToCart('Trail Pack 50L')">Add to cart</button>
+              <a href="#" onclick="openModal('quick-modal'); return false;">Quick view</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <img src="images/product-watch.jpg" alt="Harbor Chronograph Watch with a black leather strap">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Harbor Chronograph Watch</a></h2>
+              <div class="price">$249.00</div>
+              <button class="btn" id="add-btn" onclick="addToCart('Harbor Chronograph Watch')">Add to cart</button>
+              <a href="#" onclick="openModal('quick-modal'); return false;">Quick view</a>
+            </div>
+          </article>
+
+          <article class="card" id="tech">
+            <img src="images/product-headphones.jpg">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Studio Headphones</a></h2>
+              <div class="price">$89.00</div>
+              <button class="btn" id="add-btn" onclick="addToCart('Studio Headphones')">Add to cart</button>
+              <a href="#" onclick="openModal('quick-modal'); return false;">Quick view</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <img src="images/product-sunglasses.jpg" alt="Photo of sunglasses">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Sol Gradient Sunglasses</a></h2>
+              <div class="price">$159.00</div>
+              <button class="btn" id="add-btn" onclick="addToCart('Sol Gradient Sunglasses')">Add to cart</button>
+              <a href="#" onclick="openModal('quick-modal'); return false;">Quick view</a>
+            </div>
+          </article>
+
+          <article class="card" id="home">
+            <img src="images/product-notebook.jpg" alt="picture of a notebook">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Desk Planner Set</a></h2>
+              <div class="price">$42.00</div>
+              <div class="btn" onclick="addToCart('Desk Planner Set')">Add to cart</div>
+            </div>
+          </article>
+
+          <article class="card">
+            <img src="images/product-coffee.jpg" alt="IMG_2043.jpg">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Single-Origin Coffee Sampler</a></h2>
+              <div class="price">$34.00</div>
+              <div class="btn" onclick="addToCart('Coffee Sampler')">Add to cart</div>
+            </div>
+          </article>
+
+          <article class="card">
+            <img src="images/product-bottle.jpg" alt="Two steel water bottles, one silver and one blue">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Steel Water Bottle Duo</a></h2>
+              <div class="price">$38.00</div>
+              <button class="btn btn-accent" id="add-btn" onclick="addToCart('Water Bottle Duo')">Add to cart</button>
+            </div>
+          </article>
+
+          <article class="card" id="sale">
+            <img src="images/product-plant.jpg">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Calathea Orbifolia Plant</a></h2>
+              <div class="price">$45.00 <span class="price-old">$55.00</span> <span class="badge">Sale</span></div>
+              <button class="btn" id="add-btn" onclick="addToCart('Calathea Plant')">Add to cart</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <img src="images/product-sneakers.jpg">
+            <div class="card-body">
+              <h2 class="card-title"><a href="product.html">Aero Run Sneakers</a></h2>
+              <div class="price">$139.00</div>
+              <button class="btn" id="add-btn" aria-label="Buy" onclick="addToCart('Aero Run Sneakers')">Add to cart</button>
+            </div>
+          </article>
+        </div>
+
+        <nav aria-label="Pagination" style="margin-top:20px">
+          <ul class="row" style="list-style:none;padding:0">
+            <li><a href="#" aria-label="Previous">&lsaquo;</a></li>
+            <li><a href="#">1</a></li>
+            <li><a href="#">2</a></li>
+            <li><a href="#">3</a></li>
+            <li><a href="#" aria-label="Next">&rsaquo;</a></li>
+          </ul>
+        </nav>
+      </section>
+    </div>
+  </div>
+</main>
+
+<main class="section" style="background:#fafbfc">
+  <div class="wrap">
+    <h2>Top picks this month</h2>
+    <ul role="listbox" aria-label="Top picks" aria-owns="extra-pick" style="list-style:none;padding:0">
+      <li role="option" aria-selected="true" aria-setsize="4" aria-posinset="1">1. Trail Pack 50L</li>
+      <li role="option" aria-selected="false" aria-setsize="4" aria-posinset="2">2. Studio Headphones</li>
+      <li role="option" aria-selected="false" aria-setsize="4" aria-posinset="3">3. Single-Origin Coffee Sampler</li>
+    </ul>
+    <p>Fourth pick: <span id="extra-pick" role="option" aria-setsize="4" aria-posinset="4">Aero Run Sneakers</span>
+       <a href="product.html" aria-details="pick-details">Why we like it</a></p>
+    <div id="pick-details" class="hint">Tested for 6 weeks by our staff.</div>
+
+    <h2 style="margin-top:24px">Compare the bags</h2>
+    <table>
+      <tr><td></td><td>Trail Pack 50L</td><td>Everyday Sling</td></tr>
+      <tr><td>Capacity</td><td>50 L</td><td>8 L</td></tr>
+      <tr><td>Weight</td><td>1.6 kg</td><td>0.4 kg</td></tr>
+      <tr><td>Rain cover</td><td>Included</td><td>Sold separately</td></tr>
+    </table>
+
+    <img src="images/deco-fern.jpg" width="160" style="margin-top:18px;border-radius:8px">
+  </div>
+</main>
+
+<div class="modal" id="quick-modal" role="dialog" aria-hidden="true" aria-labelledby="quick-title">
+  <span class="close-x" onclick="closeAll()">&times;</span>
+  <div class="row">
+    <img src="images/product-backpack.jpg" width="150" style="border-radius:8px">
+    <div>
+      <div class="card-title">Trail Pack 50L</div>
+      <p>Frame pack with rain cover and 50 L of room.</p>
+      <p class="price">$129.00</p>
+      <input id="qty" type="number" min="1" value="1" style="width:70px">
+      <a class="btn" href="product.html">See details</a>
+    </div>
+  </div>
+</div>
+
+{{footer}}
+{{overlays}}
+<script src="js/app.js"></script>
+</body>
+</html>

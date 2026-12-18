@@ -30,6 +30,7 @@ npm run pack:tarball   # builds and writes dist/wick-ag-lens-<version>.tgz
 | :-- | :-- | :-- |
 | **Regression journeys** | `regression/journeys.spec.js` | Does every step of a user journey still report exactly the findings it reported before? Three journeys (short, medium, long), each through the CLI, the MCP server and agent-browser, with and without a login (18 tests), plus the coverage journey (3 tests), all compared with the same frozen file per journey. |
 | **Login showcase** | `regression/login-methods.spec.js` | Does each documented way to log in work, with the same audit result as with no login? One short journey through all 5 methods, in the CLI and in MCP, plus agent-browser, the failures, and saving the session. It is also the model to copy when configuring a login. |
+| **Report output** | `regression/report-output.spec.js` | Is stdout pure JSON (progress on stderr)? Does a failed step keep the steps before it, with an `error` entry and exit code 1? Do `--output`, `summary` (`--audit`, `--json`) and the MCP `summaryOnly` / `summary` / `auditId` replies list every new finding with its selectors? Is the MCP stdout only protocol messages? |
 | **Viewer and audit checks** | `regression/viewer.spec.js`, `regression/audits.spec.js` | Does the report viewer show what the JSON says, and do the options and the special cases (aria-hidden, focus order, iframes, shadow DOM, WCAG filters, MCP session protocol) behave? |
 | **Package** | `package/` | Is the right thing published, and is the documentation true? Also: does every audit have regression coverage? |
 
@@ -42,7 +43,7 @@ Defined once in `helpers/scenarios.js`; the result of each one is frozen in `gol
 | **short** | `samples/steps-demo.html` | 10: every step action (click, fill, select, hover, press, wait) | 7 | every finding of every step, the focus order, the health scores |
 | **medium** | `samples/shop-journey.html` | 8: menu, sign-up form, an `aria-hidden` dialog, findings that appear, resolve and reappear | 16 | every finding of every step, the focus order, the health scores |
 | **long** | the benchmark shop (`fixtures/pages/bench-shop.html`) | 15 | 30 | findings per audit (about 640 elements in total), focus stops, health scores. Also the benchmark of [`benchmark/`](benchmark/README.md) |
-| **coverage** | `fixtures/pages/coverage.html` | 6 buttons: findings that appear and findings that are resolved | the 24 audits no other journey reaches | every finding of every step, the health scores. No login (the logins are already covered above) |
+| **coverage** | `fixtures/pages/coverage.html` | 6 buttons: findings that appear and findings that are resolved | the 26 audits no other journey reaches | every finding of every step, the health scores. No login (the logins are already covered above) |
 
 "No login" runs the public copy of the page; "behind a login" runs the protected copy (`/app/...` on the fixture server, or
 `/app/steps-demo.html` on the sample server) after signing in. Both must give the **same** golden result. (The coverage journey has no login mode.) With agent-browser,
@@ -61,7 +62,7 @@ missing and what is unexpected, so a changed audit is easy to find. The long jou
 (`benchmark/reference.js`); if the long golden file changes, regenerate that key too (`benchmark/README.md`).
 
 **Audit coverage.** `package/audit-coverage.spec.js` checks that every audit appears in at least one golden file. The short, medium
-and long journeys reach 31 of the 55 audits; the **coverage journey** plants a finding for each of the other 24 on one page
+and long journeys reach 31 of the 57 audits; the **coverage journey** plants a finding for each of the other 26 on one page
 (`fixtures/pages/coverage.html`). A new audit with no coverage fails the test: add it to that page (or to another journey), run the
 journey with `WICK_UPDATE_GOLDEN=1`, and read the diff.
 
@@ -109,7 +110,7 @@ missing from this README, or if a documented tag is no longer used.
 | :-- | :-- |
 | **Journeys** | Per step: which findings are new and resolved, how many are active (health scores), the exact focus order, the interaction as recorded; the JSON is coherent (replaying the deltas reproduces every health score; every audit that reported has a dictionary entry). The MCP run also checks that what each `interact_and_diff` returned is what `get_audit_trail` lists. |
 | **Login showcase** | `-u`/`-p`; a company + user + password pipeline (`--auth-step`); single sign-on through an identity provider on another origin (`--auth-step`); `--auth-script`; a saved session (`-a` / `authState`) recorded by Playwright or by agent-browser. No credentials, a wrong password (at the identity provider too, for single sign-on), an expired session and a missing script do **not** log in. A login plus `-a` (MCP: `saveAuthState`) saves the session; `-a` alone reuses it and never creates a file. |
-| **Viewer** | For every step of each journey, the New / Still present / Resolved badges equal the JSON and the screenshot loads; the focus-order tab; raw CLI output (log lines + JSON); an invalid file; a storefront walkthrough that produces the documentation screenshots. |
+| **Viewer** | For every step of each journey, the New / Still present / Resolved badges equal the JSON and the screenshot loads; the focus-order tab; a 3.0.0 report file (log lines + JSON); an invalid file; a storefront walkthrough that produces the documentation screenshots. |
 | **Audit checks** | Known violations on a bad page and none on a good one; `--audits`; `--step`; screenshots only with `-s`; `v-aria-hidden-focus` flags only controls a keyboard user can reach; the focus order is a full snapshot per step and maps only reachable stops; iframes and shadow DOM; `--wcag-version` / `--wcag-level` (MCP: `wcagVersions` / `wcagLevels`) report exactly the legends the extension shows; the MCP tools and session protocol. |
 | **Package** | Runtime files, `core` and `SKILL.md` are included, tests and dev tooling are not; the samples are up to date and self-contained; documented `audit` flags and `agent-browser` commands exist; every audit declares its detection level; tags, scripts and variables are documented; every audit has regression coverage. |
 

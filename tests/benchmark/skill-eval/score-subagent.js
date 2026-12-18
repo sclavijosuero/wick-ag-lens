@@ -67,7 +67,10 @@ if (rep) {
   const walk = (x) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { if (x.auditId && Array.isArray(x.elements)) { ids.add(x.auditId); findings += x.elements.length; } Object.values(x).forEach(walk); } };
   (rep.audit_trail || []).forEach((s) => walk(s.new_findings));
   const trail = (rep.audit_trail || []).map((s) => `${s.interaction && s.interaction.action}:${s.interaction && s.interaction.selector}`);
-  reportInfo = { saved: true, steps: trail.length, trail, distinctAudits: ids.size, findings, globalSummary: rep.global_summary };
+  // per step against the frozen journey: a run that drove the journey wrong can still show the same distinctAudits
+  const { REFERENCE } = require('./reference');
+  const golden = require('./golden').scoreAgainst(REFERENCE, rep);
+  reportInfo = { saved: true, steps: trail.length, trail, distinctAudits: ids.size, findings, globalSummary: rep.global_summary, golden };
 }
 
 // Fidelity: every `v-`/`i-` audit id named in the final answer must exist in the report dictionary.
@@ -93,4 +96,4 @@ const out = {
   usedAgentBrowser: cmds.some((c) => /agent-browser/.test(c)), usedCli: cmds.some((c) => /cli[\\/]index\.js|wick-ag-lens audit/.test(c)), bashFailedApprox,
 };
 fs.writeFileSync(path.join(dir, 'score.json'), JSON.stringify(out, null, 2));
-console.log(`${runId} (${model}): est $${out.estCostUsd} | ${tokens} tok | ${u.calls} calls | ${toolUses} tools | ${out.wallSec}s | report steps ${reportInfo.steps} audits ${reportInfo.distinctAudits} | format ${out.formatScore}/6 | fidelity bad ${fidelity ? fidelity.notInReport.length : 'n/a'} | flags ${JSON.stringify(flags)}`);
+console.log(`${runId} (${model}): est $${out.estCostUsd} | ${tokens} tok | ${u.calls} calls | ${toolUses} tools | ${out.wallSec}s | report steps ${reportInfo.steps} audits ${reportInfo.distinctAudits} golden ${reportInfo.golden ? `${reportInfo.golden.matched}/${reportInfo.golden.of}${reportInfo.golden.exact ? ' exact' : ''}` : 'n/a'} | format ${out.formatScore}/6 | fidelity bad ${fidelity ? fidelity.notInReport.length : 'n/a'} | flags ${JSON.stringify(flags)}`);

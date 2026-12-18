@@ -1,7 +1,7 @@
 {
   "name": "wick-ag-lens",
-  "version": "3.0.0",
-  "description": "Headless Accessibility Inspector & MCP Server",
+  "version": "3.1.0",
+  "description": "WICK-AG-Lens CLI, MCP Server, Audit/Self-Heal Skills & agent-browser Support",
   "type": "module",
   "author": "Sebastian Clavijo Suero",
   "license": "MIT",
@@ -9,13 +9,17 @@
     "accessibility",
     "a11y",
     "wcag",
-    "mcp",
-    "model-context-protocol",
     "playwright",
     "cli",
+    "mcp",
+    "model-context-protocol",
+    "agent-browser",
     "audit",
     "agent-browser",
-    "agent-skills"
+    "agent-skills",
+    "skills",
+    "agent-self-healing",
+    "self-healing"
   ],
   "repository": {
     "type": "git",
@@ -38,6 +42,7 @@
     "mcp-server.js",
     "scanner.js",
     "audit-catalog.cjs",
+    "report-summary.cjs",
     "cli-adapter.js",
     "core/",
     "skills/",

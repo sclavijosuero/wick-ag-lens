@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- BROKEN: this page has no <title> -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+{{header}}
+
+<main class="section">
+  <div class="wrap grid grid-2">
+    <div>
+      <h1>Contact us</h1>
+      <p>We reply within one business day. For order problems, include your order number.</p>
+
+      <form action="/contact" method="post" id="contact-form">
+        <div class="field">
+          <input id="c-name" type="text" name="name" placeholder="Your name" autocomplete="name" accesskey="n">
+        </div>
+        <div class="field">
+          <input id="c-email" type="email" name="email" placeholder="Email address" autocomplete="email" accesskey="e" aria-invalid="true">
+          <span class="error-msg">This field is required.</span>
+        </div>
+        <div class="field">
+          <label for="c-topic">Topic</label>
+          <select id="c-topic" name="topic" autocomplete="off">
+            <option>Order status</option>
+            <option>Returns</option>
+            <option>Product question</option>
+          </select>
+        </div>
+        <div class="field">
+          <textarea id="c-message" name="message" rows="5" placeholder="How can we help?"></textarea>
+        </div>
+        <p><input type="checkbox" id="c-copy"> Send me a copy</p>
+        <div class="row">
+          <button class="btn" type="submit" tabindex="2">Send message</button>
+          <button class="btn btn-ghost" type="reset" tabindex="1">Clear</button>
+        </div>
+      </form>
+    </div>
+
+    <div>
+      <h2>Visit or call</h2>
+      <iframe src="store-map.html" width="100%" height="220" style="border:1px solid #d9dfe5"></iframe>
+      <h4>Customer care</h4>
+      <p>Phone: <a href="tel:+15555550142">+1 555 555 0142</a><br>
+         Email: <a href="mailto:care@example.com">care@example.com</a></p>
+      <p><a href="https://example.com/press" target="_blank">Press enquiries</a></p>
+      <img src="images/deco-fern.jpg" width="220" style="border-radius:10px">
+    </div>
+  </div>
+</main>
+
+{{footer}}
+{{overlays}}
+<script src="js/app.js"></script>
+</body>
+</html>

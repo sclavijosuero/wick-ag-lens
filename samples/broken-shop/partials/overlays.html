@@ -1,0 +1,37 @@
+<div class="backdrop" id="backdrop" onclick="closeAll()"></div>
+
+<aside class="drawer" id="cart-drawer" role="dialog" aria-hidden="true">
+  <span class="close-x" onclick="closeAll()">&times;</span>
+  <h2>Your cart</h2>
+  <ul id="cart-lines" style="list-style:none;padding:0">
+    <li class="row" style="margin-bottom:12px">
+      <img src="images/product-bottle.jpg" width="64" height="64" style="object-fit:cover;border-radius:6px">
+      <div style="flex:1"><div>Steel Water Bottle Duo</div><div class="muted">$38.00</div></div>
+      <input id="qty" type="number" min="1" value="1" style="width:56px">
+      <button class="icon-btn" onclick="showToast('Item removed')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c0392b" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </li>
+    <li class="row" style="margin-bottom:12px">
+      <img src="images/product-coffee.jpg" width="64" height="64" style="object-fit:cover;border-radius:6px" alt="image of coffee">
+      <div style="flex:1"><div>Single-Origin Coffee Sampler</div><div class="muted">$34.00</div></div>
+      <input id="qty" type="number" min="1" value="1" style="width:56px">
+      <button class="icon-btn" onclick="showToast('Item removed')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c0392b" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </li>
+  </ul>
+  <p><strong>Subtotal: $72.00</strong></p>
+  <a class="btn" href="checkout.html">Checkout</a>
+  <a href="#" onclick="closeAll(); return false;">Continue shopping</a>
+</aside>
+
+<div class="modal" id="club-modal" role="dialog" aria-labelledby="club-title" aria-describedby="club-desc">
+  <button class="close-x" onclick="closeAll()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div class="card-title" style="font-size:22px">Join the Tidewell Club</div>
+  <p>Get 10% off your first order and early access to new arrivals.</p>
+  <form action="/subscribe" method="post">
+    <input id="club-email" type="email" name="email" placeholder="Email address" autocomplete="mail">
+    <p><input type="checkbox" id="club-terms"> I agree to receive marketing emails</p>
+    <button class="btn btn-accent" type="submit">Join now</button>
+    <a href="#" onclick="closeAll(); return false;" style="margin-left:10px">No thanks</a>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>

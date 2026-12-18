@@ -48,10 +48,11 @@ test('viewer: the medium journey shows resolved and new findings together, the r
   await testInfo.attach('viewer-focus-order-step-7', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
-test('viewer: raw CLI output (log lines + JSON), no-screenshot placeholder, and an invalid file', { tag: '@viewer' }, async ({ page, baseURL }) => {
-  const { stdout } = await audit(`${baseURL}/good.html`);
-  expect(stdout).toMatch(/^\[Audit\]/);                                               // the file really has leading log lines
-  await openReport(page, stdout, 1);
+test('viewer: a 3.0.0 report file (log lines + JSON), no-screenshot placeholder, and an invalid file', { tag: '@viewer' }, async ({ page, baseURL }) => {
+  const { stdout, stderr } = await audit(`${baseURL}/good.html`);
+  expect(stderr).toMatch(/^\[Audit\]/m);                                              // progress lines go to stderr now
+  // files saved by 3.0.0 had the progress lines in front of the JSON: they must still load
+  await openReport(page, `[Audit] Preparing scan on ${baseURL}/good.html at 1280x800...\n${stdout}`, 1);
   await expect(page.locator('#meta')).toContainText('1 steps');
   await expect(page.locator('.noimg')).toHaveText('No screenshot for this step.');
 

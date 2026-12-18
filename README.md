@@ -19,9 +19,28 @@ Designed for modern web applications, WICK-AG-Lens features a real-time sync eng
 
 | Guide | Target Audience | Covers |
 | :--- | :--- | :--- |
-| **[Root `README.md`](./README.md)** *(This File)* | All Users & Contributors | Suite overview, monorepo architecture, SPA rendering internals, the 55-rule Audit Library & Search Predicates, system compatibility, the Playwright test suite, and changelog. |
+| **[Root `README.md`](./README.md)** *(This File)* | All Users & Contributors | Suite overview, monorepo architecture, SPA rendering internals, the 57-rule Audit Library & Search Predicates, system compatibility, the Playwright test suite, and changelog. |
 | **[Chrome Extension Guide](./extension/README.md)** | Web Developers & Manual QA | Chrome Web Store installation, DevTools UI controls, Disability Simulation Mode, PDF Gatekeeper Mode, X-Ray vision, and extension-specific bounds. |
 | **[CLI, MCP & AI Guide](./cli/README.md)** | Automation QA, DevOps & AI Agents | Headless CLI flags & examples, 5 auth strategies, MCP Server tools, `agent-browser` integration, bundled `SKILL.md`, JSON delta-diff schema, and an offline HTML report viewer. |
+| **[Audit prompts](./cli/docs/audit-prompts.md)** | Anyone auditing with an AI agent | Step by step and ready-to-paste prompts for the read-only audit skill: one page, journeys, logins, scope, route and model |
+| **[Self-healing prompts](./cli/docs/self-healing-prompts.md)** | Developers fixing with an AI agent | Step by step and ready-to-paste prompts for the opt-in self-healing skill: flows, logins, scoping, headless and CI |
+
+---
+
+## Quick Start with an AI Agent
+
+**Audit a site (read-only):**
+1. In your project: `npm install -D wick-ag-lens` and `npx playwright install chromium`. Optional but recommended for journeys and logins: `npm install -D agent-browser`, so the agent can scout pages it does not know.
+2. Install the audit skill: `npx wick-ag-lens install-skill`.
+3. Ask your agent: *"Audit the accessibility of <URL>. Audit the page after each step of this journey: <steps>. Scope: WCAG 2.0 and 2.1, levels A and AA. Use the wick-ag-lens skill."*
+4. You get a health summary, what each step changed, and a remediation table (selector, HTML and fix for every finding). Nothing in your project is edited.
+
+**Fix what it found (opt-in, edits your source files):**
+1. Install the healing skill: `npx wick-ag-lens install-skill --self-heal`. Start your app and work on a clean git branch.
+2. Type `/wick-ag-lens-self-heal`, then the URL, the WCAG scope and the flow, one step per line.
+3. Read its final report (before and after counts, what is left and why, files changed, text added and its source), then review `git diff`.
+
+Logins, more prompts and headless runs: [audit prompts](./cli/docs/audit-prompts.md) and [self-healing prompts](./cli/docs/self-healing-prompts.md). To try both on a deliberately broken shop, see the [Tidewell Goods sample](./samples/broken-shop/README.md).
 
 ---
 
@@ -43,9 +62,9 @@ Designed for modern web applications, WICK-AG-Lens features a real-time sync eng
 
 ## Features Overview
 
-* **Unified 55-Rule Heuristic Engine:** Evaluates actionable violations and structural accessibility patterns across WCAG 2.0, 2.1, and 2.2 at conformance levels A, AA, and AAA—guaranteeing identical results between visual browser debugging and headless CI/AI scans.
+* **Unified 57-Rule Heuristic Engine:** Evaluates actionable violations and structural accessibility patterns across WCAG 2.0, 2.1, and 2.2 at conformance levels A, AA, and AAA—guaranteeing identical results between visual browser debugging and headless CI/AI scans.
 * **Visual Chrome DevTools Extension:** Highlights issues on-page with interactive code-preview toasts, cross-iframe focus order tracing, X-Ray hatched overlays for clipped elements, Disability Simulation filters, and a binary PDF Gatekeeper scanner. *(See [`extension/README.md`](./extension/README.md))*
-* **Headless CLI, AI MCP Server & `agent-browser` Support:** Automates multi-step SPA journeys in CI/CD via Playwright, exposes stateful delta-diff tools (`audit_baseline`, `interact_and_diff`, `get_audit_trail`) over MCP, pairs with `agent-browser` for low-token scouting and encrypted credential vault handoffs, and includes a bundled `SKILL.md`. *(See [`cli/README.md`](./cli/README.md))*
+* **Headless CLI, AI MCP Server & `agent-browser` Support:** Automates multi-step SPA journeys in CI/CD via Playwright, exposes stateful delta-diff tools (`audit_baseline`, `interact_and_diff`, `get_audit_trail`, `list_audits`) over MCP, prints short summaries that keep every selector (`--output`, `summary`, MCP `summaryOnly`), pairs with `agent-browser` for low-token scouting and encrypted credential vault handoffs, and includes two bundled agent skills: a read-only audit skill and an opt-in self-healing skill. *(See [`cli/README.md`](./cli/README.md))*
 * **Real-Time SPA & DOM Sync:** Detects client-side history routing and dynamic DOM mutations (modals, drawers, lazy-loaded components) to re-evaluate the accessibility tree without manual refreshes.
 * **WCAG Criteria Filtering:** Dynamically restricts executed audits and badge outputs by specific WCAG versions (`2.0`, `2.1`, `2.2`) and conformance levels (`A`, `AA`, `AAA`).
 * **Shadow DOM & Cross-Iframe Traversal:** Pierces open Web Components and recursively traverses same-origin and nested iframes to aggregate unified accessibility findings.
@@ -61,7 +80,7 @@ To maintain a single source of truth across all execution environments—and kee
 * `/core`: The central heuristic rules and DOM traversal engine (`a11y-config.js` and `shared-utils.js`).
 * `/extension`: The visual Chrome DevTools extension artifact.
 * `/cli`: The Node.js Playwright runner, Headless CLI (`index.js`), and MCP Server (`mcp-server.js`) used for automated pipelines and `agent-browser` handoffs.
-* `/skills`: Portable AI Agent Skills (`skills/wick-ag-lens/SKILL.md`) for token-efficient browser and accessibility orchestration.
+* `/skills`: Portable AI agent skills: `skills/wick-ag-lens/` (read-only accessibility audits) and `skills/wick-ag-lens-self-heal/` (opt-in fixing, run only with `/wick-ag-lens-self-heal`).
 * `/samples`: Sample pages, a sample login server and a login script, shipped in the npm package so you can try journeys and logins without your own app (see [`cli/docs/sample-journeys.md`](./cli/docs/sample-journeys.md)).
 * `/tests`: The Playwright test suite (dev only, never published). See [Automated Test Suite](#automated-test-suite-playwright).
 
@@ -98,7 +117,7 @@ The Headless CLI, MCP Server, and bundled `skills/` directory are distributed to
 3. *(Optional)* Preview the exact files that will be bundled into the npm tarball: `npm pack --dry-run`
 4. Publish to the registry: `npm publish`
 
-End-users and AI agents can then run the CLI (`npx wick-ag-lens`), launch the MCP server (`npx -y --package=wick-ag-lens wick-mcp`), or copy the bundled skill from `node_modules/wick-ag-lens/skills/wick-ag-lens/SKILL.md` into their own projects.
+End-users and AI agents can then run the CLI (`npx wick-ag-lens`), launch the MCP server (`npx -y --package=wick-ag-lens wick-mcp`), or install the bundled skills with `npx wick-ag-lens install-skill` (`--self-heal` or `--all` for the healing skill).
 
 ---
 
@@ -129,7 +148,7 @@ Automation scripts click faster than humans, which would normally break SPAs. Th
 
 ## Audit Library & Ruleset
 
-The following details the complete list of 55 heuristic evaluations performed by the shared `/core` inspector engine, their classification, standard outputs, and corresponding W3C WCAG guidelines. The **ID** column is the audit id you pass to `--audits` (CLI) or `requestedAudits` (MCP); `npx wick-ag-lens audits` prints the same list, and the [Audit Reference](./cli/README.md#audit-reference-every-audit-id) adds a one-line description of each.
+The following details the complete list of 57 heuristic evaluations performed by the shared `/core` inspector engine, their classification, standard outputs, and corresponding W3C WCAG guidelines. The **ID** column is the audit id you pass to `--audits` (CLI) or `requestedAudits` (MCP); `npx wick-ag-lens audits` prints the same list, and the [Audit Reference](./cli/README.md#audit-reference-every-audit-id) adds a one-line description of each.
 
 ---
 
@@ -139,9 +158,9 @@ Every audit declares how reliable its detection is. The level is shown in the **
 
 | Level | Meaning | Audits |
 | :--- | :--- | :--- |
-| **Rule-based** | The audit applies a defined rule to the page's elements and attributes, and a reported element matches that rule. A clean result does not by itself mean the page meets WCAG. | 42 |
+| **Rule-based** | The audit applies a defined rule to the page's elements and attributes, and a reported element matches that rule. A clean result does not by itself mean the page meets WCAG. | 43 |
 | **Pattern-based** | A clear rule, but it relies on a fixed pattern (a word list, an attribute or a text comparison), so it can miss variations. | 7 |
-| **Best-effort** | An approximation: results can include false positives or misses. Confirm by hand before acting. | 6 |
+| **Best-effort** | An approximation: results can include false positives or misses. Confirm by hand before acting. | 7 |
 
 The audits that are not Rule-based, and what limits them:
 
@@ -149,6 +168,7 @@ The audits that are not Rule-based, and what limits them:
 | :--- | :--- | :--- |
 | **Heading Hierarchy Errors** (`v-heading-errors`) | Best-effort | Skipped levels are exact. 'Fake headings' are guessed from class names containing 'heading' or 'title' plus short text, so some results may be false positives. |
 | **Redundant Alt Text** (`v-redundant-alt`) | Best-effort | Matches the English words image, img, photo, picture and graphic anywhere in the alt text. Legitimate descriptions that use those words can be reported, and other languages are missed. |
+| **Suspicious Empty Alt** (`v-suspicious-empty-alt`) | Best-effort | Cannot know whether an image is decorative. It reports an exactly empty alt only when the image is the only content of a link or button, has a title attribute, or is large (at least 150 by 150 px). A large decorative banner is reported although it is correct, and a small meaningful image with an empty alt is not found. |
 | **Generic Link Text** (`v-generic-link`) | Best-effort | Matches a fixed list of English phrases (click here, read more, learn more, more, link, here). Other languages and other vague wording are not found, and a longer link text containing one of these words can match. |
 | **Unfocusable Clickables** (`v-unfocusable`) | Best-effort | Only finds div, span and section elements with an onclick attribute. Click handlers attached in JavaScript (addEventListener, frameworks) cannot be seen, so an empty result does not prove there are none. |
 | **Disabled Focus Outlines** (`v-disabled-focus`) | Best-effort | Reads the page's CSS rules, so it cannot see cascade overrides or a focus style applied another way. Treat results as candidates to check by hand. |
@@ -190,11 +210,15 @@ All other audits are **Rule-based**.
 | **Missing Alt Text** | `v-missing-alt` | Critical | `"Missing alt"` or `"Tracking Pixel"` | [1.1.1 (A)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) | [View](#v-missing-alt) | Rule-based |
 | **Uncaptioned Video** | `v-uncaptioned-video` | Critical | `"<video> (No Captions)"` | [1.2.2 (A)](https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html) | [View](#v-uncaptioned-video) | Rule-based |
 | **Redundant Alt Text** | `v-redundant-alt` | Minor | `Redundant alt: "{text}"` | [1.1.1 (A)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) | [View](#v-redundant-alt) | Best-effort |
+| **Blank Alt Text** | `v-blank-alt` | Serious | `"Blank alt (spaces only)"` | [1.1.1 (A)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) | [View](#v-blank-alt) | Rule-based |
+| **Suspicious Empty Alt** | `v-suspicious-empty-alt` | Moderate | `"Empty alt, check: {reason}"` | [1.1.1 (A)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) | [View](#v-suspicious-empty-alt) | Best-effort |
 
 * **Inaccessible SVGs:** Flags inline `<svg>` elements exposed to screen readers lacking an accessible name. **Screen readers will read out raw SVG code nodes.**
 * **Missing Alt Text:** Flags `<img>` elements completely lacking an `alt` attribute. Explicitly segregates 1x1 tracking pixels. **Screen readers will read the raw image filename or URL** if the attribute is missing.
 * **Uncaptioned Video:** Flags `<video>` elements missing nested `<track>` elements. **Deaf or hard of hearing users require captions** for video content.
 * **Redundant Alt Text:** Flags `alt` attributes containing words like *'image of'* or *'photo of'*. **Screen readers automatically announce images**, making these prefixes redundant.
+* **Blank Alt Text:** Flags `<img>` elements whose `alt` holds only spaces (for example `alt=" "`). **Only `alt=""` tells assistive technology to skip an image**; a blank value is announced differently by different screen readers, and is a common way to silence a missing-alt report.
+* **Suspicious Empty Alt (Best-effort):** Flags `alt=""` images that look like content: the only content of a link or button, an image with a `title` attribute, or a large image (at least 150 by 150 px). **An empty alt hides the image from assistive technology**, so a meaningful image or an unnamed link is lost. It cannot know the intent, so each result needs a person to confirm the image is decorative.
 
 #### Links & Navigation
 
@@ -205,7 +229,7 @@ All other audits are **Rule-based**.
 | **Generic Link Text** | `v-generic-link` | Moderate | `Generic link: "{text}"` | [2.4.4 (A)](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) | [View](#v-generic-link) | Best-effort |
 | **Unwarned New Window Links** | `v-unwarned-window` | Moderate | `'target="_blank" (No Warning)'` | [3.2.5 (AAA)](https://www.w3.org/WAI/WCAG22/Understanding/change-on-request.html) | [View](#v-unwarned-window) | Pattern-based |
 
-* **Empty Links:** Flags `<a>` tags lacking readable text or accessible names. **Screen readers will read the URL**, which is often confusing. 
+* **Empty Links:** Flags `<a>` tags lacking readable text or accessible names. **Screen readers will read the URL**, which is often confusing. A link whose only content is an `alt=""` image is not flagged here; see Suspicious Empty Alt. 
 * **Suspicious Link Targets:** Flags anchor tags missing routing context acting as buttons (missing `role='button'`). **Using links to trigger JS actions confuses screen readers.** 
 * **Generic Link Text:** Flags ambiguous link text like *'Click Here'* or *'Read More'* using exact word boundaries. **Users navigating via a Links List will lack context.** 
 * **Unwarned New Window Links:** Flags `target='_blank'` links without text or ARIA warnings. **Unexpectedly opening new tabs disorients cognitive and screen reader users.** 
@@ -220,7 +244,7 @@ All other audits are **Rule-based**.
 | **Invalid Autocomplete** | `v-autocomplete-invalid` | Moderate | `Invalid autocomplete="{val}"` | [1.3.5 (AA)](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html) | [View](#v-autocomplete-invalid) | Rule-based |
 
 * **Unlabeled Form Inputs:** Flags form controls missing `<label>` wrappers, `aria-label`s, or `for` attributes. **Screen readers cannot announce what the input is for.** 
-* **Empty Buttons:** Flags buttons without readable text or an `aria-label`. **Screen readers will only announce 'Button'**, providing no context. 
+* **Empty Buttons:** Flags buttons without readable text or an `aria-label`. **Screen readers will only announce 'Button'**, providing no context. A button whose only content is an `alt=""` image is not flagged here; see Suspicious Empty Alt. 
 * **Placeholder as Label:** Flags inputs relying solely on the `placeholder` attribute. **Placeholders disappear on typing** and often lack sufficient contrast.
 * **Invalid Autocomplete:** Flags fields where `autocomplete` contains unrecognized HTML5 tokens. **Invalid tokens prevent browsers and password managers from functioning correctly.**
 
@@ -294,11 +318,11 @@ All other audits are **Rule-based**.
 
 | Audit | ID | Classification | Badge Output | WCAG Criteria | Logic | Detection |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Display Image Alternatives** | `i-image-alts` | Informative | `alt="{val}"`, `alt=""`, `"Missing alt"`, or `"[Pixel] ..."` | [1.1.1 (A)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) | [View](#i-image-alts) | Rule-based |
+| **Display Image Alternatives** | `i-image-alts` | Informative | `alt="{val}"`, `alt=""`, `"alt=\"\" blank (spaces only)"`, `"Missing alt"`, or `"[Pixel] ..."` | [1.1.1 (A)](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) | [View](#i-image-alts) | Rule-based |
 | **Captioned Video** | `i-captioned-video` | Informative | `"<video> (Captioned)"` | [1.2.2 (A)](https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html) | [View](#i-captioned-video) | Rule-based |
 | **Iframe Context & Titles** | `i-iframes` | Informative | `title="{title}"`, `"Hidden Iframe"` | [4.1.2 (A)](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) | [View](#i-iframes) | Rule-based |
 
-* **Display Image Alternatives:** Extracts and visually prints the `alt` text directly over all `<img>` elements, explicitly segregating 1x1 tracking pixels. **Allows rapid visual auditing of alternative text descriptions.**
+* **Display Image Alternatives:** Extracts and visually prints the `alt` text directly over all `<img>` elements, explicitly segregating 1x1 tracking pixels. **Allows rapid visual auditing of alternative text descriptions.** An alt with only spaces is marked as blank, not as decorative.
 * **Captioned Video:** Videos containing `<track>` elements. **Confirms proper multimedia accessibility setup.** 
 * **Iframe Context & Titles:** Analyzes third-party embed context and `title` attributes. **Screen readers announce the title to inform the user** what the sub-document contains. 
 
@@ -398,12 +422,14 @@ Elements hidden via CSS parameters like `display: none` or `visibility: hidden`,
 * <a id="v-missing-alt"></a>**Missing Alt Text:** Uses the CSS selector `img:not([alt])`. Evaluates `getBoundingClientRect()` to distinctly categorize sub-2px tracking pixels apart from standard image violations to reduce UI noise.
 * <a id="v-uncaptioned-video"></a>**Uncaptioned Video:** Uses the CSS selector `video`. The logic queries descendants for `track[kind="captions"], track[kind="subtitles"]`. If the result length is 0, the video is flagged.
 * <a id="v-redundant-alt"></a>**Redundant Alt Text:** Uses the CSS selector `img[alt]`. The logic reads the alt attribute and uses the regular expression `/\b(image|img|photo|picture|graphic)\b/i` to identify redundant terms before flagging.
-* <a id="v-empty-links"></a>**Empty Links:** Uses the CSS selector `a[href]`. The logic evaluates the text content, ARIA labels, and child image alt text. If all sources of accessible names are empty, it triggers a violation.
+* <a id="v-blank-alt"></a>**Blank Alt Text:** Uses the CSS selector `img[alt]`. The logic reads the alt attribute and flags the image when the value is not exactly empty but is empty after trimming whitespace (for example `alt=" "`). An exactly empty `alt=""` is never flagged by this audit.
+* <a id="v-suspicious-empty-alt"></a>**Suspicious Empty Alt (Best-effort):** Uses the CSS selector `img[alt='']`. The logic skips images with `role="presentation"` or `role="none"`, images inside `aria-hidden="true"`, and 1x1 tracking pixels (2 px or less in both directions). It flags an image when one of these is true: it is inside an `a[href]`, `button`, `[role='button']` or `[role='link']` that has no text, no `aria-label`, `aria-labelledby` or `title`, and no other image with a non-empty alt; it has a non-empty `title` attribute; or its rendered size is at least 150 by 150 px. The result is a prompt to review, not proof: a large decorative banner is flagged, and a small meaningful image is missed.
+* <a id="v-empty-links"></a>**Empty Links:** Uses the CSS selector `a[href]`. The logic evaluates the text content, ARIA labels, and child image alt text. If all sources of accessible names are empty, it triggers a violation. A child `img` with any `alt` attribute counts as a name, even `alt=""`; a link whose only content is such an image is reported by Suspicious Empty Alt.
 * <a id="v-suspicious-links"></a>**Suspicious Link Targets:** Uses the CSS selector `a[href='#'], a[href^='javascript:']`. The logic ignores elements that possess `role="button"`. It categorizes the remaining matches based on whether the `href` prefix is javascript or a hash.
 * <a id="v-generic-link"></a>**Generic Link Text:** Uses the CSS selector `a[href]`. The logic trims the text content and applies an exact word boundary regular expression `/\b(click here|read more|learn more|more|link|here)\b/i` to flag matching elements.
 * <a id="v-unwarned-window"></a>**Unwarned New Window Links:** Uses the CSS selector `a[target='_blank']`. The logic concatenates the text content and `aria-label` to test against the regular expression `/new (window|tab)/`. If no match is found, it flags a violation.
 * <a id="v-unlabeled-inputs"></a>**Unlabeled Form Inputs:** Uses the CSS selector `input:not([type='hidden']):not([type='submit']):not([type='button']), select, textarea`. The logic searches the document for a `<label>` with a `for` attribute matching the input ID. It also checks the element for `aria-label` or `aria-labelledby` attributes, or if it is nested directly inside a `label` element. If all checks fail, it is flagged.
-* <a id="v-empty-buttons"></a>**Empty Buttons:** Uses the CSS selector `button, [role='button']`. The logic checks the text content of the element, the presence of `aria-label` or `aria-labelledby`, and the presence of child `img[alt]` elements. If the trimmed text is empty and alternative names are missing, it flags a violation.
+* <a id="v-empty-buttons"></a>**Empty Buttons:** Uses the CSS selector `button, [role='button']`. The logic checks the text content of the element, the presence of `aria-label` or `aria-labelledby`, and the presence of child `img[alt]` elements. If the trimmed text is empty and alternative names are missing, it flags a violation. A child `img` with any `alt` attribute counts as a name, even `alt=""`; a button whose only content is such an image is reported by Suspicious Empty Alt.
 * <a id="v-placeholder-label"></a>**Placeholder as Label:** Uses the CSS selector `input[placeholder], textarea[placeholder]`. The logic checks if the element lacks a `label[for]` referencing its ID and lacks `aria-label` or `aria-labelledby` attributes.
 * <a id="v-autocomplete-invalid"></a>**Invalid Autocomplete:** Uses the CSS selector `input[autocomplete], select[autocomplete], textarea[autocomplete]`. The logic splits the token values and validates them against the official W3C HTML5 autocomplete token registry.
 * <a id="v-unfocusable"></a>**Unfocusable Clickables:** Uses the CSS selector `div[onclick], span[onclick], section[onclick]`. The Javascript logic evaluates each element to ensure it lacks a `role` attribute or lacks a `tabindex` attribute before flagging a violation.
@@ -425,7 +451,7 @@ Elements hidden via CSS parameters like `display: none` or `visibility: hidden`,
 * <a id="i-tables"></a>**Table & Grid Structure:** Uses the CSS selector `table, caption, th, [role='table'], [role='grid'], [role='treegrid'], [role='columnheader'], [role='rowheader']`. The logic applies a dashed style to header roles and tags, and applies a solid style for grid and table containers.
 * <a id="i-lists"></a>**Lists and List Items:** Uses the CSS selector `ul, ol, li, dl, dt, dd`. Elements matching the selector are highlighted.
 * <a id="i-language"></a>**Language Definitions:** Uses the CSS selector `html, [lang], [xml\\:lang]`. The logic checks if the element is the root html tag. It flags the element if the root tag is missing a language attribute. It categorizes root language declarations separately from inline phonetic shifts.
-* <a id="i-image-alts"></a>**Display Image Alternatives:** Uses the CSS selector `img`. The logic calculates bounding box dimensions to isolate tracking pixels, and assigns distinct legends based on whether the `alt` attribute is completely missing, present but empty, or populated.
+* <a id="i-image-alts"></a>**Display Image Alternatives:** Uses the CSS selector `img`. The logic calculates bounding box dimensions to isolate tracking pixels, and assigns distinct legends based on whether the `alt` attribute is completely missing, exactly empty (decorative), blank (only spaces, shown in red), or populated.
 * <a id="i-captioned-video"></a>**Captioned Video:** Uses the CSS selector `video`. The logic checks for child `track[kind="captions"]` or `track[kind="subtitles"]` elements to highlight the video.
 * <a id="i-iframes"></a>**Iframe Context & Titles:** Uses the CSS selector `iframe`. The logic checks if the iframe has `aria-hidden` set to true or `tabindex` set to -1. It flags missing titles if the `title` attribute is missing or empty, otherwise, it outputs the title text.
 * <a id="i-warned-window"></a>**Warned New Window Links:** Uses the CSS selector `a[target='_blank']`. The logic combines the text content and `aria-label` to test against the regular expression `/new (window|tab)/`. Matches are highlighted.
@@ -549,6 +575,20 @@ Special thanks to the following individuals whose work, feedback, and testing re
 
 ## Changelog
 
+### v3.1.0: The Self-Healing Update
+- **Opt-in self-healing skill (`wick-ag-lens-self-heal`):** audits a page or a user journey, patches the source files and re-audits to confirm. It runs only from its slash command, `/wick-ag-lens-self-heal`, and follows built-in guardrails: no "fixing" by hiding things, no invented content, a failing colour is only adjusted minimally and reported, and anything that needs a decision is escalated.
+- **`install-skill` command:** `npx wick-ag-lens install-skill` installs the audit skill into `.claude/skills/`; add `--self-heal`, `--all` or `--global`.
+- **Shorter audit skill:** `wick-ag-lens` is less than half its old size, says when not to use it, and never edits files.
+- **Tidewell Goods sample shop:** a deliberately broken 8-page shop (`samples/broken-shop/`) where every one of the 57 audits finds something, with a disposable-copy command for trying the healer.
+- **Clean output:** progress lines go to stderr, so stdout is pure JSON and the MCP server no longer writes log lines into its protocol channel.
+- **A failed step keeps the report:** the steps before it are saved, with an `error` entry and exit code 1.
+- **Short views that keep every selector:** `audit --output <file>` and the new `summary` command (`--audit <ids>` for snippets and fixes); in MCP, `summaryOnly` on `audit_baseline` / `interact_and_diff`, and `summary` / `auditId` on `get_audit_trail`.
+- **Two new audits (57 in total, 29 in Violations & Warnings), so the extension changes too:**
+  - **Blank Alt Text** (`v-blank-alt`, Serious, rule-based): an `alt` that holds only spaces. Only `alt=""` marks an image as decorative.
+  - **Suspicious Empty Alt** (`v-suspicious-empty-alt`, Moderate, best-effort): `alt=""` on an image that looks like content (the only content of a link or button, an image with a `title`, or a large image). It cannot know the intent, so each result needs a person to confirm.
+  - **Updated:** Display Image Alternatives now shows a spaces-only alt as blank (red), not as decorative. The info text of Empty Links, Empty Buttons and Missing Alt Text now says that an `alt=""` image counts as a name and where such images are reported.
+  - The extension version is 3.1.0, the same as the npm package, so the Chrome Web Store update carries 3.1.0.
+
 ### v3.0.0: The Automation Update
 - **Transformed into a Comprehensive Monorepo:** Restructured the project into a unified suite (`/core`, `/extension`, `/cli`, `/skills`), establishing a single source of truth for the heuristic rules engine and portable AI agent skills.
 - **Launched Headless CLI for CI/CD:** Introduced a robust Node.js/Playwright CLI for automated accessibility testing, featuring interactive state-injection (`-i`, `-a`) to seamlessly bypass enterprise WAFs, Captchas, and intrusive cookie banners.
@@ -560,7 +600,7 @@ Special thanks to the following individuals whose work, feedback, and testing re
 - **Engine-Level WCAG Filtering:** Added `--wcag-version` and `--wcag-level` parameters to filter heuristic rules at the core engine level prior to DOM execution.
 - **Optimized JSON Timeline & Dictionary Schema:** Streamlined report payloads with deduplicated `global_summary` tracking, isolated `page_state_maps` (`focus_order`), structured `interaction` metadata objects, per-audit `totalElemsNew` / `totalElemsResolved` element counters, and a root-level `audit_dictionary`.
 - **Integrated Visual State Capture:** Added raw Base64 JPEG screenshot generation (`-s`) synchronized perfectly with the audit timeline to provide multimodal AI agents and visual regression reports with exact layout context.
-- **Detection Levels for Every Audit:** Each of the 55 audits now discloses how reliable its detection is (`Rule-based`, `Pattern-based` or `Best-effort`) and, when it is not rule-based, its known limit. Shown in the extension (info panel, on-page toast, copied reports), in the JSON `audit_dictionary` (`info.detection`, `info.detection_note`), in the HTML report viewer and in the README tables. The bundled skill tells agents to mark such findings "Needs confirmation" and to report all severities (`Critical` to `Manual`) with fixes taken from `audit_dictionary`.
+- **Detection Levels for Every Audit:** Each of the 57 audits now discloses how reliable its detection is (`Rule-based`, `Pattern-based` or `Best-effort`) and, when it is not rule-based, its known limit. Shown in the extension (info panel, on-page toast, copied reports), in the JSON `audit_dictionary` (`info.detection`, `info.detection_note`), in the HTML report viewer and in the README tables. The bundled skill tells agents to mark such findings "Needs confirmation" and to report all severities (`Critical` to `Manual`) with fixes taken from `audit_dictionary`.
 - **Stable Selectors & Iframe Focus Order:** `:nth-of-type` is added to a selector only when a same-tag sibling exists, so an element keeps its selector when other elements are added next to it and is not re-reported as new at a later step. The CLI now numbers focus-order stops inside iframes like the extension (`[Iframe] #2.1`).
 - **Samples, Guides & Test Suite:** The npm package ships sample pages (`samples/`) and guides (`docs/`, including login methods side by side), and a Playwright test suite (CLI, MCP, report viewer, `agent-browser`, package contents and docs) verifies the documented behavior.
 - **Engine & Package Optimization:** Centralized DOM traversal (`querySelectorAllDeep`) to guarantee perfect mathematical parity between the visual browser extension and headless environments, while optimizing the Chrome Web Store and npm package payloads.

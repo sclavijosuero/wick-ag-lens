@@ -40,7 +40,7 @@ Installing WICK-AG-Lens takes just a few clicks from the official Chrome Web Sto
 ## Core Features & DevTools UI Usage
 
 ### 1. WCAG Filtering & Audit Controls (Inspect Mode)
-The inspector categorizes 55 heuristic rulesets across two primary tabs: **Violations & Warnings** (actionable failures) and **Informative & Structure** (valid page architecture and semantic patterns). *(See the full [Audit Library & Ruleset](../README.md#audit-library--ruleset)).*
+The inspector categorizes 57 heuristic rulesets across two primary tabs: **Violations & Warnings** (actionable failures) and **Informative & Structure** (valid page architecture and semantic patterns). *(See the full [Audit Library & Ruleset](../README.md#audit-library--ruleset)).*
 
 * **Version & Level Filters:** Dynamically restrict the visible audits using the Version (`2.0`, `2.1`, `2.2`) and Level (`A`, `AA`, `AAA`) filters. Toggling these checkboxes instantly redraws the page highlights to strictly match the selected compliance criteria.
 * **Master Toggles & Clean UI:** Use the Master Toggle at the top of each tab to activate all audits instantly, and use the category chevron buttons to collapse groups for a clutter-free DevTools workspace.

@@ -2,11 +2,11 @@
 
 How to publish a version of the **npm package** (`wick-ag-lens`) and the **Chrome extension**. Written for the maintainer. Nothing in the repository publishes anything by itself: the scripts below only build and check. Every upload, `npm publish`, tag and push is a manual step you run on purpose.
 
-Current version: **3.0.0** (root `package.json`, `cli/package.json` and `extension/manifest.json` must always match).
+Current version: **3.1.0** (root `package.json`, `cli/package.json` and `extension/manifest.json` must always match).
 
-## Where things stand (before the first 3.0.0 publish)
-- **npm:** the name `wick-ag-lens` is not on the registry yet (a lookup returned 404), so this is a **first publish**. The first publish sets the package up; later releases only need a higher version.
-- **Chrome Web Store:** the extension is already live (v2.5.0), so 3.0.0 is an **update** of the existing item.
+## Where things stand (preparing 3.1.0)
+- **npm:** `wick-ag-lens` 3.0.0 is already published (it is the `latest` tag on the registry), so 3.1.0 is an **update**: it only needs a higher version number.
+- **Chrome Web Store:** 3.0.0 is live. **3.1.0 is submitted with this release**: `core/` changed (two new audits, Blank Alt Text and Suspicious Empty Alt, 57 audits in total, plus updated info text), so the extension changed and section 3 applies. The manifest version is 3.1.0, the same as the npm package.
 - `cli/.npmrc` points at the public registry (`https://registry.npmjs.org`).
 
 ## 1. Prepare (about 10 minutes)
@@ -26,7 +26,7 @@ Current version: **3.0.0** (root `package.json`, `cli/package.json` and `extensi
 ```bash
 cd cli
 npm whoami                 # confirm you are logged in as the account that should own the package
-npm pack --dry-run         # last look at what will be uploaded (about 19 files, about 116 KB)
+npm pack --dry-run         # last look at what will be uploaded (3.1.0: 59 files, about 472 KB packed; the sample shop photos are most of that)
 npm publish --access public --dry-run   # rehearsal, publishes nothing
 npm publish --access public            # THE REAL PUBLISH. Irreversible for this version number.
 ```
@@ -47,16 +47,22 @@ npx playwright install chromium   # needed once on a new machine
 Check the npm page renders the README and shows the license.
 
 ## 3. Publish the Chrome extension
-Follow [`store/chrome-web-store-listing.md`](store/chrome-web-store-listing.md): it has the text, permission justifications, graphics and steps. The upload is `dist/wick-ag-lens-extension-3.0.0.zip`. Order matters: **push `PRIVACY.md` to `main` first**, because the dashboard needs its public URL.
+**Version policy.** The version number is the same in the repo, the npm package and the extension manifest (`release:check` enforces it), but the **store is updated only when the extension itself changes** (anything in `extension/` or `core/`, which is copied into the zip). A release that changes only the CLI, the skills, the samples or the docs skips this section, and the store keeps its older version until the extension next changes; the next store upload then carries that release's number. To see whether the extension changed since the version on the store:
+```bash
+git diff vLIVE_STORE_VERSION -- extension core
+```
+Ignore differences that are only the version string. If nothing else shows, skip this section. **3.1.0: not skipped** (`core/a11y-config.js` and `core/docs-content.js` changed: two new audits).
+
+When you do submit: follow [`store/chrome-web-store-listing.md`](store/chrome-web-store-listing.md): it has the text, permission justifications, graphics and steps. The upload is `dist/wick-ag-lens-extension-3.1.0.zip`. Order matters: **push `PRIVACY.md` to `main` first**, because the dashboard needs its public URL.
 
 Because both go out under the same version, a sensible order is: npm first (it is quick and verifiable), then submit the extension for review, and choose "defer publishing" in the dashboard if you want the extension to go live only after you have confirmed npm works.
 
-## 4. Tag and announce (after both are live)
+## 4. Tag and announce (after npm is live, and the store too if you submitted it)
 ```bash
-git tag -a v3.0.0 -m "v3.0.0: The Automation Update"
-git push origin v3.0.0
+git tag -a v3.1.0 -m "v3.1.0: The Self-Healing Update"
+git push origin v3.1.0
 ```
-Then create the GitHub release for the tag (`gh release create v3.0.0 --notes-file ...`, or in the web page) using the v3.0.0 entry of the README changelog, and attach `dist/wick-ag-lens-extension-3.0.0.zip` if you want a downloadable copy.
+Then create the GitHub release for the tag (`gh release create v3.1.0 --notes-file ...`, or in the web page) using the v3.1.0 entry of the README changelog, and, only if you submitted the extension in this release, attach `dist/wick-ag-lens-extension-<version>.zip` if you want a downloadable copy.
 
 ## 5. After publishing
 - Install the package fresh and run one audit (step 2 above).
@@ -66,7 +72,7 @@ Then create the GitHub release for the tag (`gh release create v3.0.0 --notes-fi
 ## Next release
 1. Change the version in **all three** files (`package.json`, `cli/package.json`, `extension/manifest.json`).
 2. Add a `### vX.Y.Z` entry to the README changelog (`release:check` fails without it).
-3. Repeat sections 1 to 5. The extension version must be higher than the live one; the npm version must be higher than any version ever published.
+3. Repeat sections 1 to 5 (skip section 3 if the extension did not change, see the version policy there). The extension version must be higher than the live one; the npm version must be higher than any version ever published.
 
 ## What the scripts do
 | Command | What it does | Changes anything outside the repo? |
@@ -75,3 +81,4 @@ Then create the GitHub release for the tag (`gh release create v3.0.0 --notes-fi
 | `npm run pack:extension` | Runs the build, then writes `dist/wick-ag-lens-extension-<version>.zip` (the store upload, with only the files the extension needs) | No (writes into the git-ignored `dist/`) |
 | `npm run release:check` | Checks versions, the build copies, the npm tarball (dry run), the zip (reads every entry back), store image sizes and git state | No |
 | `npm run pack:tarball` | Writes the npm tarball into `dist/` for a local test install | No |
+| `node scripts/usage-report.js` | Not part of a release. Sums the token usage of a Claude Code session from its transcript, estimates the cost from `scripts/usage-prices.json` (a dated price list you keep current), and counts the activity (tool calls, CLI audit runs and scans, edits, images opened). **Claude Code only**: Cursor, Codex and other tools do not write these transcripts. Read-only | No (reads `~/.claude/projects/`) |
