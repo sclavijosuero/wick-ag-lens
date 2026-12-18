@@ -1,6 +1,6 @@
 # Chrome Web Store: submission pack for version 3.1.0
 
-> **Not submitted for 3.1.0.** The extension did not change since 3.0.0 (only its version number), so the store stays on 3.0.0. Keep this pack for the next release in which the extension changes: the title, zip name and "What's new" text below then need that release's version and notes (see the version policy in [RELEASING.md](../RELEASING.md)).
+> **To be submitted with 3.1.0.** The extension changed since 3.0.0: two new audits (Blank Alt Text and Suspicious Empty Alt, 57 in total) and updated info text for four audits. The store version becomes 3.1.0, the same as the npm package and `extension/manifest.json`.
 
 Everything to paste into the Developer Dashboard (<https://chrome.google.com/webstore/devconsole>) for the **existing** item (it is an update, not a new item). Nothing here is submitted automatically.
 
@@ -17,7 +17,7 @@ The manifest keeps the same permissions as the live 2.5.0 (`storage` and access 
 **Summary** (from the manifest `description`, 57 characters, limit 132): `Visual accessibility inspector for Web Developers and QA.`
 
 *Optional, stronger summary (limit 132; if used, change `description` in `extension/manifest.json` to match, because the store takes the summary from the manifest):*
-`Inspect WCAG accessibility issues in DevTools: 55 audits, focus order, disability simulation and PDF checks.` (107 characters)
+`Inspect WCAG accessibility issues in DevTools: 57 audits, focus order, disability simulation and PDF checks.` (107 characters)
 
 **Category:** Accessibility *(matches the live 2.5.0 listing; no change)*
 
@@ -29,7 +29,7 @@ The manifest keeps the same permissions as the live 2.5.0 (`storage` and access 
 WICK-AG-Lens is a visual accessibility inspector built into Chrome DevTools. It highlights accessibility problems directly on the live page, so developers and QA testers can see what is wrong, where, why it matters and how to fix it.
 
 WHAT YOU GET
-• WCAG filtering: show only the WCAG 2.0, 2.1 or 2.2 criteria and the A, AA or AAA levels you care about, across all 55 audits.
+• WCAG filtering: show only the WCAG 2.0, 2.1 or 2.2 criteria and the A, AA or AAA levels you care about, across all 57 audits.
 • Visual overlays: every finding is labeled on the page with its severity. Click a badge to see the CSS selector, an HTML snippet, what the audit highlights, why it matters and how to fix it, with a link to the official W3C criterion.
 • Focus order mapping: traces the keyboard focus path with numbered markers and connecting lines, and flags elements hidden from assistive technology.
 • Element lists and locator: list every element an audit found, see its computed accessible name, and jump to it on the page.
@@ -38,10 +38,10 @@ WHAT YOU GET
 • One-click reports: copy a selector, a snippet or a full report to your clipboard.
 • Live updates: the highlights follow single-page-app changes as the page changes.
 
-THE 55 AUDITS
-Tab 1, "Violations & Warnings" (27 audits, the actionable failures):
+THE 57 AUDITS
+Tab 1, "Violations & Warnings" (29 audits, the actionable failures):
 • Structure & Document: missing document title, page encoding, auto-playing media, heading hierarchy errors.
-• Images & Media: inaccessible SVGs, missing alt text, uncaptioned video, redundant alt text.
+• Images & Media: inaccessible SVGs, missing alt text, uncaptioned video, redundant alt text, blank alt text, suspicious empty alt.
 • Links & Navigation: empty links, suspicious link targets, generic link text, new-window links without a warning.
 • Forms & Controls: unlabeled form inputs, empty buttons, placeholder used as label, invalid autocomplete.
 • Keyboard Navigation: unfocusable clickable elements, tabindex violations, accesskey attributes, disabled focus outlines.
@@ -63,7 +63,7 @@ PRIVATE BY DESIGN
 Everything runs inside your browser. The extension collects no data, sends nothing to any server and has no analytics. It saves only your own settings on your device.
 
 ALSO AVAILABLE AS AN NPM PACKAGE
-WICK-AG-Lens is also published as the free npm package "wick-ag-lens", with the same 55 accessibility audits. It includes a command-line tool for CI pipelines and an MCP server for AI coding assistants. You do not need it to use this extension; the extension works on its own.
+WICK-AG-Lens is also published as the free npm package "wick-ag-lens", with the same 57 accessibility audits. It includes a command-line tool for CI pipelines and an MCP server for AI coding assistants. You do not need it to use this extension; the extension works on its own.
 • npm: https://www.npmjs.com/package/wick-ag-lens
 • Source code, documentation and issue tracker: https://github.com/sclavijosuero/wick-ag-lens
 ```
@@ -115,9 +115,11 @@ Left out: `web-store-screenshot-5.png` (the built-in documentation panel; the le
 
 ## "What's new" text (for the dashboard's update notes and the GitHub release)
 ```
-Version 3.1.0: the Automation Update
-• Each audit now tells you how reliable its detection is (rule-based, pattern-based or best-effort) and what its known limits are, in the info panel, the on-page toast and copied reports.
-• The audit engine is now shared with a new command-line tool and MCP server (npm package "wick-ag-lens"), so the extension and automated runs report the same findings.
+Version 3.1.0: two new alt-text audits
+• New audit "Blank Alt Text" (Serious): flags images whose alt holds only spaces. Only alt="" marks an image as decorative.
+• New audit "Suspicious Empty Alt" (Moderate, best-effort): flags alt="" images that look like content, such as the only content of a link or button, an image with a title, or a large image. Each result needs a person to confirm.
+• The info text of "Display Image Alternatives", "Empty Links", "Empty Buttons" and "Missing Alt Text" now explains blank and empty alt values. "Display Image Alternatives" shows a spaces-only alt as blank, not as decorative.
+• 57 audits in total.
 ```
 *(Checked against the code, not only the changelog: comparing the extension files with the v2.5.0 tag shows the detection-level display and the shared DOM helpers as the clear changes. I did not review the 5 removed lines of the audit config, and the shared selector helper may also change the selectors the extension shows. The README changelog's iframe-numbering item concerns the command line, because the changelog says the CLI now numbers iframes "like the extension". Skim the changelog before you paste this text.)*
 

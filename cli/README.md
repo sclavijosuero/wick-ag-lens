@@ -1,10 +1,10 @@
-# WICK-AG-Lens: Headless CLI, MCP Server & `agent-browser` Guide
+# WICK-AG-Lens CLI, MCP Server, Audit/Self-Heal Skills & `agent-browser` Support Guide
 
 > [**← Back to Main Project Documentation**](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md) | [**Chrome DevTools Extension Guide →**](https://github.com/sclavijosuero/wick-ag-lens/blob/main/extension/README.md)
 
 The **WICK-AG-Lens CLI & MCP Package** utilizes Playwright to inject the shared WICK-AG-Lens core accessibility heuristics into a headless browser. It equips CI/CD pipelines and AI coding agents (Claude Code, Claude Desktop, Cursor, Windsurf, Copilot) with deterministic DOM auditing, multi-step authentication, real-time SPA delta-diffing, **`agent-browser`** session handoffs, and a bundled **AI Agent Skill (`SKILL.md`)**.
 
-It runs the **same 55 heuristic rulesets as the Chrome extension**, across the same two tabs: **Violations & Warnings** (actionable failures, 27 rules) and **Informative & Structure** (valid page architecture and semantic patterns, 28 rules). *(See the full [Audit Library & Ruleset](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#audit-library--ruleset).)* The WCAG **Version** (`2.0`, `2.1`, `2.2`) and **Level** (`A`, `AA`, `AAA`) filters work like the extension's checkboxes: `--wcag-version` / `--wcag-level` (MCP: `wcagVersions` / `wcagLevels`) restrict both which rules run and, for rules that report several kinds of result (text contrast, touch targets, language of parts), which of those results are reported.
+It runs the **same 57 heuristic rulesets as the Chrome extension**, across the same two tabs: **Violations & Warnings** (actionable failures, 29 rules) and **Informative & Structure** (valid page architecture and semantic patterns, 28 rules). *(See the full [Audit Library & Ruleset](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#audit-library--ruleset).)* The WCAG **Version** (`2.0`, `2.1`, `2.2`) and **Level** (`A`, `AA`, `AAA`) filters work like the extension's checkboxes: `--wcag-version` / `--wcag-level` (MCP: `wcagVersions` / `wcagLevels`) restrict both which rules run and, for rules that report several kinds of result (text contrast, touch targets, language of parts), which of those results are reported.
 
 ---
 
@@ -996,7 +996,7 @@ Because `agent-browser` operates on the **accessibility tree** while WICK-AG-Len
 1. **Scout & Session Handoff (`agent-browser` → WICK-AG-Lens):**
    * **Lightweight Navigation & Auth Protocols:** An AI agent uses `agent-browser` (`open`, `snapshot -i`, `click @e1`, `fill @e2 "..."`), `agent-browser auth login <profile>` (AES-256-GCM encrypted credential vault), or `agent-browser --auto-connect` (attaching to an already-authenticated Chrome session) to bypass complex login flows using minimal tokens.
    * **Zero-Conversion State Sharing:** Running `agent-browser state save auth-state.json` exports a standard Playwright `storageState` JSON file (cookies and `localStorage`). It is a file hand-over between two separate browsers: `sessionStorage` is not included (see [what the handoff covers](#what-the-handoff-covers-and-what-it-does-not)).
-   * **Deep DOM Audit:** The AI passes `auth-state.json` directly into WICK-AG-Lens via the CLI (`-a auth-state.json`) or WICK MCP (`audit_baseline` with `authState: "auth-state.json"`) to run all 55 heuristic DOM/CSS audits without repeating the login flow.
+   * **Deep DOM Audit:** The AI passes `auth-state.json` directly into WICK-AG-Lens via the CLI (`-a auth-state.json`) or WICK MCP (`audit_baseline` with `authState: "auth-state.json"`) to run all 57 heuristic DOM/CSS audits without repeating the login flow.
 
 2. **Accessibility Blind-Spot Resolution (WICK-AG-Lens → `agent-browser`):**
    * Because `agent-browser` relies on semantic roles and accessible names to generate `@e` tags, poorly coded interactive controls (such as `<div onclick="...">` without a `role`, or unlabeled inputs) are ambiguous in its snapshots (a clickable `<div>` is listed only as a generic "clickable", never as a button).
@@ -1089,7 +1089,7 @@ All numbers on this page come from the same kind of analysis, so they can be com
 
 * **Page:** the benchmark shop (`bench-shop`), a realistic store behind a login that is **deliberately full of accessibility problems**. A normal page produces much smaller reports.
 * **Journey:** log in, then 15 actions, for example searching "tent", opening and ticking a brand filter, opening the quick view, adding to the cart, going to checkout, typing an invalid email and placing the order. The tool audits after the page loads and after each action.
-* **Settings:** WCAG 2.0 and 2.1, levels A and AA, all 55 audits available (33 reported something), no screenshots.
+* **Settings:** WCAG 2.0 and 2.1, levels A and AA, all 57 audits available (33 reported something), no screenshots.
 * **Result:** about 75 active issues plus 93 informative items at the end. The JSON report is about **420 KB** (roughly 110K–145K tokens if it were all read into context).
 * **Journey length:** the skill evaluation used an 11-point version of the journey (report about 300 KB); the guided benchmark and the WICK MCP reply sizes used the 15-action one.
 
@@ -1133,6 +1133,7 @@ In every route the agent ends by writing the final answer in the skill's format:
 
 Reading the table:
 
+* **The WICK MCP rows above assume the full JSON replies, as measured before `summaryOnly` existed.** With `summaryOnly: true` on every call, the replies carry the same findings as text. Measured on the Tidewell shop (an 8-step purchase journey): the saved report is about 723 KB, and its text summary, which is what `summaryOnly` returns step by step, is about 33 KB (roughly 9K tokens). So the "call replies" part of those rows (about 375-395 KB on the 15-step benchmark) shrinks by about an order of magnitude when the agent uses `summaryOnly`. The dollar figures for MCP routes with `summaryOnly` have not been re-measured with an agent run; treat the rows above as upper bounds.
 * **Saving the report to a file costs nothing extra on any route.** What adds cost is putting the full report in context: the "full report returned into context" rows add about 126K fresh tokens (about $0.34 on Sonnet).
 * **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn. These figures were measured with the full JSON replies, before `summaryOnly` existed (3.1.0); with `summaryOnly` the replies are a few KB per step, so the gap should be smaller, but it has not been measured yet.
 * **Caveats:** the MCP rows were sized on the 15-step journey, so they are probably about 25% high against the 11-point CLI baseline. Their cost is an estimate until an agent runs them. The CLI-only row relies on the guess that scouting is about 40% of a run. Haiku and Opus figures for the Playwright MCP row are scaled from Sonnet.
@@ -1143,7 +1144,7 @@ Two measurements back the claims about the skill. Both are small and indicative,
 * **Token cost of the browsing tool** — [`agent-browser` vs Playwright MCP](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/guided-2026-11-25.md): the same 15-step journey, 5 runs each, with the agent given the steps in a prompt and the skill **not** used (it measures the browsing tools alone). `agent-browser` used about 35% fewer tokens (the same gap seen from the other side: Playwright MCP used about 53% more); it varies with page size and task length.
 * **The skill across models** — [skill evaluation](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/skill-eval-2026-11-27.md): the same purchase journey on a login-protected demo shop, 3 runs each on Haiku 5.5, Sonnet 5.5 and Opus 5.5, with the agent not told which route to take. All 9 runs chose Tier 2 + CLI and stated why, and found the same 33 audits with a correctly formatted report. Estimated cost per run (list prices): Haiku about $0.04, Sonnet about $0.36, Opus about $0.87, so the stronger models did not find more on this task. Haiku needed about twice the model calls. Limits: one page, only the Tier 2 route was exercised, the agents were told to read the skill file (automatic discovery was not tested), and costs are estimated from transcripts.
 
-**Why the model barely changes the result.** The 55 audits are run by WICK-AG-Lens's own code, in its own browser, and that code is deterministic: the same page and journey give the same findings whichever model started the run, and no model can make it find more. The model does the work around the audit: it scouts the page and logs in (the largest share of the tokens on the CLI routes), turns what it saw into one WICK CLI command, reads a short summary of the saved report, and writes the final answer in the skill's format (about 5–14K output tokens). The skill fixes the route, the commands and the format, which leaves little room for a stronger model to do better. The differences we saw were in the scouting and driving: one Sonnet run forgot to press Enter, and one Haiku run wandered and took twice the steps. What the evaluation did not score is the quality of the written remediation advice, so "no difference" holds for what the tool finds, not for how well the answer is worded.
+**Why the model barely changes the result.** The 57 audits are run by WICK-AG-Lens's own code, in its own browser, and that code is deterministic: the same page and journey give the same findings whichever model started the run, and no model can make it find more. The model does the work around the audit: it scouts the page and logs in (the largest share of the tokens on the CLI routes), turns what it saw into one WICK CLI command, reads a short summary of the saved report, and writes the final answer in the skill's format (about 5–14K output tokens). The skill fixes the route, the commands and the format, which leaves little room for a stronger model to do better. The differences we saw were in the scouting and driving: one Sonnet run forgot to press Enter, and one Haiku run wandered and took twice the steps. What the evaluation did not score is the quality of the written remediation advice, so "no difference" holds for what the tool finds, not for how well the answer is worded.
 
 **Choosing the model and the route yourself.** Neither skill forces a model or a route; you can.
 * **The model of the session:** pick it with `/model` (or start with `claude --model sonnet`). Writing "use Haiku" in a prompt does not switch the model the session runs on.
@@ -1683,7 +1684,7 @@ The tables below are generated from the engine (`core/a11y-config.js`), so they 
 
 <!-- audit-reference:start (generated from core/a11y-config.js by scripts/audit-reference.js: do not edit by hand) -->
 
-### Violations & Warnings (27 audits, ids start with `v-`)
+### Violations & Warnings (29 audits, ids start with `v-`)
 
 | ID | Name | Category | Severity | WCAG (version level) | Detection | What it flags |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
@@ -1695,6 +1696,8 @@ The tables below are generated from the engine (`core/a11y-config.js`), so they 
 | `v-missing-alt` | Missing Alt Text | Images & Media | Critical | 2.0 A | Rule-based | Images lacking an `alt` attribute |
 | `v-uncaptioned-video` | Uncaptioned Video | Images & Media | Critical | 2.0 A | Rule-based | Video elements missing `<track>` elements |
 | `v-redundant-alt` | Redundant Alt Text | Images & Media | Minor | 2.0 A | Best-effort | `alt` text containing 'image of' or 'photo of' |
+| `v-blank-alt` | Blank Alt Text | Images & Media | Serious | 2.0 A | Rule-based | Images whose `alt` contains only spaces |
+| `v-suspicious-empty-alt` | Suspicious Empty Alt | Images & Media | Moderate | 2.0 A | Best-effort | Images with an empty `alt` that look like content, not decoration |
 | `v-empty-links` | Empty Links | Links & Navigation | Critical | 2.0 A | Rule-based | Links without readable text or an `aria-label` |
 | `v-suspicious-links` | Suspicious Link Targets | Links & Navigation | Critical | 2.0 A | Pattern-based | Links missing routing context acting as buttons (missing `role='button'`) |
 | `v-generic-link` | Generic Link Text | Links & Navigation | Moderate | 2.0 A | Best-effort | Ambiguous text like 'Click Here' |

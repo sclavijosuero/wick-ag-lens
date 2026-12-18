@@ -160,7 +160,7 @@ program.command('audit <url>')
       if (options.output) {
           const file = path.resolve(options.output);
           fs.mkdirSync(path.dirname(file), { recursive: true });
-          fs.writeFileSync(file, JSON.stringify(report, null, 2));
+          fs.writeFileSync(file, JSON.stringify(report));
           console.error(`[Audit] Full report saved to ${file}`);
           console.log(summary.formatSummary(report));
       } else {

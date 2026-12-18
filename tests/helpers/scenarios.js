@@ -6,7 +6,7 @@
 //   short   samples/steps-demo.html   10 steps, every step action (click, fill, select, hover, press, wait), 7 audits
 //   medium  samples/shop-journey.html  8 steps, violations + structure + focus order, aria-hidden dialog, 16 audits
 //   long    benchmark shop            15 steps, 30 audits, about 640 findings (the benchmark of tests/benchmark/)
-//   coverage fixtures/pages/coverage.html   6 steps, the 24 audits the three above never reach
+//   coverage fixtures/pages/coverage.html   6 steps, the 26 audits the three above never reach
 //
 // `target(mode, baseURL)` gives where and how each journey is reached:
 //   mode 'public'  no login
@@ -75,7 +75,7 @@ const LONG = {
 const COVERAGE = {
   id: 'coverage', title: 'coverage journey (one page, the audits no other journey reaches)',
   audits: [
-    'v-doc-title', 'v-page-encoding', 'v-autoplay-media', 'v-uncaptioned-video', 'v-redundant-alt', 'v-suspicious-links',
+    'v-doc-title', 'v-page-encoding', 'v-autoplay-media', 'v-uncaptioned-video', 'v-redundant-alt', 'v-blank-alt', 'v-suspicious-empty-alt', 'v-suspicious-links',
     'v-unwarned-window', 'v-autocomplete-invalid', 'v-accesskey', 'v-disabled-focus', 'v-prohibited-names', 'v-label-in-name',
     'i-tables', 'i-language', 'i-captioned-video', 'i-iframes', 'i-warned-window', 'i-readonly-fields',
     'i-aria-roledescription', 'i-aria-details', 'i-aria-owns', 'i-aria-setsize', 'i-aria-value', 'i-aria-haspopup',

@@ -138,11 +138,12 @@ To heal a page behind the login, add a `Login:` line to the prompt, with the pas
 
 ## What is broken, and where
 
-Every audit in the catalogue (55) has at least one finding in this site. The counts are from a full audit of the pages; shared header, footer and overlays repeat on most pages.
+Every audit in the catalogue (57) has at least one finding in this site. The counts are from a full audit of the pages; shared header, footer and overlays repeat on most pages.
 
 | Audit | Where to look |
 | :-- | :-- |
 | **Missing alt** (`v-missing-alt`), **redundant alt** (`v-redundant-alt`), `i-image-alts` | Product photos on `/` and `/products.html`, thumbnails on `/product.html`, the cart drawer, the orders table, the footer pixel (reported separately as a "Tracking Pixel"; `alt=""` clears it). Redundant: `alt="photo of a watch"`, `alt="image"`, `alt="picture of a notebook"`, `alt="IMG_2043.jpg"` |
+| **Blank alt** (`v-blank-alt`), **suspicious empty alt** (`v-suspicious-empty-alt`) | `alt=" "` on the "Home & desk" tile on `/`; `alt=""` on the large "Aero Run Sneakers" photo on `/`; the quick-view link image on `/product.html` (an `alt=""` image that is the only content of a link) |
 | `v-svg-accessible` | Header icons, logo, rating stars, feature icons, social links |
 | `v-empty-buttons`, `v-empty-links` | Menu, search, cart, wishlist, carousel arrows, modal close, social sign-in, icon-only links |
 | `v-unlabeled-inputs`, `v-placeholder-label` | Header search, newsletter, filters, checkout, profile, contact, login |

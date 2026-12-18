@@ -16,7 +16,7 @@ const HEALTH_KEYS = SEVERITY_ORDER;
 function parseReport(text) {
   let s = String(text).replace(/^﻿/, '');
   if (!/^\s*\{/.test(s)) {
-    const at = s.search(/^\{\s*$/m);
+    const at = s.search(/^\{(?:\s*$|\s*")/m);
     if (at < 0) throw new Error('Not a WICK-AG-Lens report: no JSON object found.');
     s = s.slice(at);
   }

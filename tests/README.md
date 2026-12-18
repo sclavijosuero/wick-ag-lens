@@ -43,7 +43,7 @@ Defined once in `helpers/scenarios.js`; the result of each one is frozen in `gol
 | **short** | `samples/steps-demo.html` | 10: every step action (click, fill, select, hover, press, wait) | 7 | every finding of every step, the focus order, the health scores |
 | **medium** | `samples/shop-journey.html` | 8: menu, sign-up form, an `aria-hidden` dialog, findings that appear, resolve and reappear | 16 | every finding of every step, the focus order, the health scores |
 | **long** | the benchmark shop (`fixtures/pages/bench-shop.html`) | 15 | 30 | findings per audit (about 640 elements in total), focus stops, health scores. Also the benchmark of [`benchmark/`](benchmark/README.md) |
-| **coverage** | `fixtures/pages/coverage.html` | 6 buttons: findings that appear and findings that are resolved | the 24 audits no other journey reaches | every finding of every step, the health scores. No login (the logins are already covered above) |
+| **coverage** | `fixtures/pages/coverage.html` | 6 buttons: findings that appear and findings that are resolved | the 26 audits no other journey reaches | every finding of every step, the health scores. No login (the logins are already covered above) |
 
 "No login" runs the public copy of the page; "behind a login" runs the protected copy (`/app/...` on the fixture server, or
 `/app/steps-demo.html` on the sample server) after signing in. Both must give the **same** golden result. (The coverage journey has no login mode.) With agent-browser,
@@ -62,7 +62,7 @@ missing and what is unexpected, so a changed audit is easy to find. The long jou
 (`benchmark/reference.js`); if the long golden file changes, regenerate that key too (`benchmark/README.md`).
 
 **Audit coverage.** `package/audit-coverage.spec.js` checks that every audit appears in at least one golden file. The short, medium
-and long journeys reach 31 of the 55 audits; the **coverage journey** plants a finding for each of the other 24 on one page
+and long journeys reach 31 of the 57 audits; the **coverage journey** plants a finding for each of the other 26 on one page
 (`fixtures/pages/coverage.html`). A new audit with no coverage fails the test: add it to that page (or to another journey), run the
 journey with `WICK_UPDATE_GOLDEN=1`, and read the diff.
 

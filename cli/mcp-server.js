@@ -250,7 +250,7 @@ server.tool(
         : (args && args.summary ? summary.formatSummary(trail, { hint: SUMMARY_HINT }) : null);
       if (args && args.outputFile) {
         const resolved = path.resolve(args.outputFile);
-        const text = JSON.stringify(trail, null, 2);
+        const text = JSON.stringify(trail);
         fs.mkdirSync(path.dirname(resolved), { recursive: true });
         fs.writeFileSync(resolved, text);
         const confirmation = {

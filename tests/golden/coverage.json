@@ -7,8 +7,8 @@
    "action": "navigate",
    "health": [
     7,
-    3,
     4,
+    5,
     19
    ],
    "focus": [],
@@ -35,6 +35,7 @@
     "v-accesskey #save | accesskey=\"s\"",
     "v-autocomplete-invalid #email | Invalid autocomplete=\"mail-address\"",
     "v-autoplay-media #intro | Autoplay Media",
+    "v-blank-alt #blank-alt | Blank alt (spaces only)",
     "v-disabled-focus #no-ring | Manual Check: Focus Ring",
     "v-doc-title html | Missing Document Title",
     "v-doc-title html | Missing Document Title",
@@ -43,6 +44,7 @@
     "v-page-encoding html | Encoding: windows-1252",
     "v-prohibited-names #decor | Prohibited name on role=\"presentation\"",
     "v-redundant-alt #cat | Redundant alt: \"Photo of a cat\"",
+    "v-suspicious-empty-alt #logo-only | Empty alt, check: only content of a link/button",
     "v-suspicious-links #open-js | Fake Button (JS)",
     "v-suspicious-links #settings | Fake Button (#)",
     "v-uncaptioned-video #clip | <video> (No Captions)",
@@ -56,8 +58,8 @@
    "action": "click::#caption-video",
    "health": [
     6,
-    3,
     4,
+    5,
     20
    ],
    "focus": [],
@@ -73,8 +75,8 @@
    "action": "click::#stop-autoplay",
    "health": [
     6,
-    2,
-    4,
+    3,
+    5,
     20
    ],
    "focus": [],
@@ -88,8 +90,8 @@
    "action": "click::#add-title",
    "health": [
     5,
-    2,
-    4,
+    3,
+    5,
     20
    ],
    "focus": [],
@@ -103,8 +105,8 @@
    "action": "click::#fix-autocomplete",
    "health": [
     5,
-    2,
     3,
+    4,
     20
    ],
    "focus": [],
@@ -118,8 +120,8 @@
    "action": "click::#warn-links",
    "health": [
     5,
-    2,
-    2,
+    3,
+    3,
     21
    ],
    "focus": [],
@@ -135,8 +137,8 @@
    "action": "click::#show-extras",
    "health": [
     6,
+    4,
     3,
-    2,
     21
    ],
    "focus": [],

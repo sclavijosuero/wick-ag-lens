@@ -3,7 +3,7 @@
 // A run that drives the journey wrong can still find the same set of audits (the union over all steps barely changes), so
 // the score compares each step's new / resolved counts, in order.
 
-const SCOPE = ['--wcag-version', '2.0,2.1', '--wcag-level', 'A,AA'];   // the prompt's scope; all 55 audits
+const SCOPE = ['--wcag-version', '2.0,2.1', '--wcag-level', 'A,AA'];   // the prompt's scope; all 57 audits
 
 const STEPS = [
   'fill::#search::tent',                              //  1 search for "tent"

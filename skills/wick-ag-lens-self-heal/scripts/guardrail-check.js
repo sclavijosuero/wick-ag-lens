@@ -99,6 +99,9 @@ const RULES = [
   { id: 'disabled-control', level: 'REVIEW', guardrail: 1, msg: 'disables a control', re: /<(?:button|input|select|textarea)\b[^>]*\sdisabled(?=[\s>=/])[^>]*>/gi },
   { id: 'new-track', level: 'REVIEW', guardrail: 9, msg: 'adds a caption/subtitle track: it must point to a real captions file', re: /<track\b[^>]*>/gi },
 ];
+const TAG_OPEN = /<([a-z][a-z0-9-]*)\b/gi;
+const INTERACTIVE_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary']);
+const TYPE_TAGS = ['a', 'button', 'input', 'select', 'textarea', 'summary', 'div', 'span', 'p', 'li', 'label', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 const COLOR = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/gi;
 const STYLE_ATTR = /\bstyle\s*=\s*"([^"]*)"/gi;
 
@@ -158,6 +161,21 @@ for (const rel of afterFiles) {
 
   const count = (t) => matches(t, new RegExp(`<${INTERACTIVE}\\b`, 'gi')).length;
   if (beforeSet.has(rel) && count(after) < count(before)) findings.push({ level: 'REVIEW', rule: 'controls-removed', guardrail: 1, file: rel, line: 0, text: `${count(before)} -> ${count(after)} interactive elements`, note: 'fewer links, buttons or inputs than before: was a control removed to pass an audit?' });
+
+  // an element changed type (for example <a> -> <button>): behaviour, styling and test selectors can change with it
+  const tagCounts = (t) => { const c = new Map(); for (const m of matches(t, TAG_OPEN)) { const k = m[1].toLowerCase(); c.set(k, (c.get(k) || 0) + 1); } return c; };
+  if (beforeSet.has(rel)) {
+    const tb = tagCounts(before); const ta = tagCounts(after);
+    const lost = []; const gained = [];
+    for (const k of TYPE_TAGS) { const d = (ta.get(k) || 0) - (tb.get(k) || 0); if (d < 0) lost.push([k, -d]); else if (d > 0) gained.push([k, d]); }
+    // pair each lost tag with a gained one; report a pair when at least one side is interactive
+    for (const l of lost) for (const g of gained) {
+      if (l[1] === 0 || g[1] === 0) continue;
+      if (!(INTERACTIVE_TAGS.has(l[0]) || INTERACTIVE_TAGS.has(g[0]))) continue;
+      const n = Math.min(l[1], g[1]); l[1] -= n; g[1] -= n;
+      findings.push({ level: 'REVIEW', rule: 'element-type-changed', guardrail: 3, file: rel, line: 0, text: `<${l[0]}> -> <${g[0]}> (x${n})`, note: 'an element changed type: check its behaviour (href vs click handler, form submit), its styles, and that tests and selectors still find it; say so in the final report' });
+    }
+  }
 
   // strings added
   for (const item of TEXT_ITEMS) {

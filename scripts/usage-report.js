@@ -132,7 +132,15 @@ const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
 const activity = (() => {
   const byTool = {}; const failedByTool = {}; const mcp = {};
   const edited = new Set(); const imagesViewed = new Set(); const skills = [];
-  const urls = new Set(); let cliAudits = 0; let cliSteps = 0; let auditsListed = 0; let agentBrowser = 0; let guardrailRuns = 0; let mcpBaselines = 0; let mcpSteps = 0;
+  const urls = new Set(); let cliAudits = 0; let cliSteps = 0; let auditsListed = 0; let agentBrowser = 0; let guardrailRuns = 0; let shellEdits = 0; let mcpBaselines = 0; let mcpSteps = 0;
+  // Edits made through the shell instead of the Edit/Write tools (a heuristic read from the command text, so it can be off by a few).
+  // Redirects to .json/.log/.txt files and to /dev/null or nul are not counted: those are reports and output, not source edits.
+  const SHELL_WRITE = [
+    /\bsed\s+(?:-[a-z]*i|--in-place)/i, /\bperl\s+-[a-z]*i/i, /\btee\s+(?!-a\s*\/dev)/i,
+    /(?<![0-9&>])>>?\s*(?!&|\/dev\/null|nul\b|\$null)[^\s|;&<>]+(?<!\.json|\.log|\.txt)(?=[\s;|&]|$)/i,
+    /\b(?:Set-Content|Add-Content|Out-File)\b/i, /\b(?:writeFileSync|appendFileSync|writeFile|appendFile)\b/, /\bgit\s+apply\b|\bpatch\s+-p/i,
+    /\bpython\d?\b.*\bwrite\(/i, /\[System\.IO\.File\]::Write/i,
+  ];
   const AUDIT_RUN = /\baudit\s+["']?((?:https?|file):\/\/[^\s"']+)/gi;
   for (const [id, t] of toolUses) {
     byTool[t.name] = (byTool[t.name] || 0) + 1;
@@ -153,6 +161,7 @@ const activity = (() => {
       auditsListed += (cmd.match(/(?:wick-ag-lens|index\.js)\s+audits\b/g) || []).length;
       if (/\bagent-browser\b/.test(cmd)) agentBrowser++;
       if (/guardrail-check/.test(cmd)) guardrailRuns++;
+      if (SHELL_WRITE.some((re) => re.test(cmd))) shellEdits++;
     }
   }
   const totalFailed = Object.values(failedByTool).reduce((a, b) => a + b, 0);
@@ -162,6 +171,7 @@ const activity = (() => {
     cliScansEstimate: cliAudits + cliSteps, // each audit run = 1 baseline scan + 1 scan per --step
     mcpBaselineScans: mcpBaselines, mcpStepScans: mcpSteps,
     auditListCommands: auditsListed, agentBrowserCommands: agentBrowser, guardrailCheckRuns: guardrailRuns,
+    shellEditCommands: shellEdits,
     editCalls: [...toolUses.values()].filter((t) => /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(t.name)).length,
     filesEdited: edited.size, imagesViewed: imagesViewed.size, skillsInvoked: skills,
   };
@@ -206,7 +216,7 @@ console.log(`  WICK CLI: ${a.cliAuditRuns} audit run${a.cliAuditRuns === 1 ? '' 
 if (a.mcpBaselineScans || a.mcpStepScans) console.log(`  WICK MCP: ${a.mcpBaselineScans} audit_baseline + ${a.mcpStepScans} interact_and_diff  =>  ${a.mcpBaselineScans + a.mcpStepScans} scans`);
 const mcpServers = Object.entries(a.mcp).map(([srv, tools]) => `${srv}: ${Object.values(tools).reduce((x, y) => x + y, 0)}`).join(', ');
 if (mcpServers) console.log(`  MCP calls by server: ${mcpServers}`);
-console.log(`  Edits: ${a.editCalls} edit/write call${a.editCalls === 1 ? '' : 's'} on ${a.filesEdited} file${a.filesEdited === 1 ? '' : 's'} | images opened: ${a.imagesViewed} | guardrail-check runs: ${a.guardrailCheckRuns} | audit-list commands: ${a.auditListCommands}${a.agentBrowserCommands ? ` | agent-browser commands: ${a.agentBrowserCommands}` : ''}`);
+console.log(`  Edits: ${a.editCalls} edit/write call${a.editCalls === 1 ? '' : 's'} on ${a.filesEdited} file${a.filesEdited === 1 ? '' : 's'}${a.shellEditCommands ? ` + about ${a.shellEditCommands} shell command${a.shellEditCommands === 1 ? '' : 's'} that write files (sed, redirects, Set-Content, node writeFile...; estimated from the command text)` : ''} | images opened: ${a.imagesViewed} | guardrail-check runs: ${a.guardrailCheckRuns} | audit-list commands: ${a.auditListCommands}${a.agentBrowserCommands ? ` | agent-browser commands: ${a.agentBrowserCommands}` : ''}`);
 console.log(`  Skills invoked: ${a.skillsInvoked.length ? a.skillsInvoked.join(', ') : 'none (a skill the agent read by hand does not appear here)'}`);
 console.log('');
 console.log(`Prices: list prices "as of ${prices.asOf}" from ${path.relative(process.cwd(), pricesFile) || pricesFile} (${prices.unit}); cache writes at ${prices.cacheWriteMultiplier['5m']}x (5 min) or ${prices.cacheWriteMultiplier['1h']}x (1 hour) the input price.`);
