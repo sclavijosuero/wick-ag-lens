@@ -30,7 +30,7 @@ test.describe('audit detection levels', () => {
 
     // the root README has a Detection column on every audit row and lists every audit that is not rule-based
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    const rows = readme.split('\n').filter((l) => /\| \[View\]\(#[^)]+\) \| (Rule-based|Pattern-based|Best-effort) \|$/.test(l));
+    const rows = readme.split(/\r?\n/).filter((l) => /\| \[View\]\(#[^)]+\) \| (Rule-based|Pattern-based|Best-effort) \|$/.test(l));
     expect(rows).toHaveLength(featuresOf(cfg).length);
     for (const f of featuresOf(cfg).filter((x) => x.detection !== 'rule')) {
       expect(readme, `README should list ${f.id}`).toContain(`\`${f.id}\``);
