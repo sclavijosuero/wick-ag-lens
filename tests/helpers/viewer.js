@@ -31,6 +31,10 @@ async function expectViewerMatchesJson(page, report, testInfo, prefix = 'viewer-
     const nStill = onPage - nResolved;        // elements active after the previous step that did not leave
     onPage = nStill + nNew;
 
+    // the timeline entry shows how long the audits of this step took (the same text as the step's card)
+    if (report.audit_trail[i].execution_time_ms != null) {
+      await expect(page.locator('button.step').nth(i), `step ${i + 1} timeline time`).toContainText(`Audits ran in ${report.audit_trail[i].execution_time_ms} ms`);
+    }
     await page.locator('button.step').nth(i).click();
     await expect(badge(page, 'new'), `step ${i + 1} new`).toContainText(startsWith(nNew));
     await expect(badge(page, 'persist'), `step ${i + 1} still present`).toContainText(startsWith(nStill));

@@ -27,17 +27,17 @@ no terminal.
 1. Call `wick-ag-lens:audit_baseline` with these arguments:
    - `url`
    - `wcagVersions: ["2.0","2.1"]` and `wcagLevels: ["A","AA"]`
-   - `summaryOnly: true`
+   - no other flag: the reply is the short text view. Do not pass `full: true`.
    - for a login: `loginUrl` + `authSteps`, `user`/`pass`, `authScript`, or an `authState` file. Add
      `saveAuthState: "<file>"` to log in only once.
 2. Chain `wick-ag-lens:interact_and_diff` (`click`, `fill`, `select`, `press`, `hover`, `wait`) with
-   `summaryOnly: true`. Each reply lists the step's new findings with all selectors.
+   no `full` flag. Each reply lists the step's new findings with all selectors.
 3. When the steps are done, call `get_audit_trail` twice:
    - with `outputFile: "./wick-report.json"` to keep the report;
    - with `auditId: "<id>,<id>,..."` for the snippets and fixes of the audits you report.
 
-   Call `get_audit_trail` with no option only when you really need the raw JSON: a long journey is 100K tokens or
-   more.
+   `get_audit_trail` with no option gives the short view of the whole journey. Pass `full: true` only when you really
+   need the raw JSON in the conversation: a long journey is 100K tokens or more.
 4. Use the MCP route when a terminal exists only if you must read each step's findings before choosing the next
    action.
 

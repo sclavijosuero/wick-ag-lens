@@ -17,9 +17,10 @@ description: Audit web pages for WCAG accessibility with WICK-AG-Lens (CLI or MC
 1. **No screenshots in context.** Add `-s` (MCP: `includeScreenshot`) only when the user asks for a visual report,
    and then only with `--output`, so the images stay in the file.
 2. **Default scope: WCAG 2.0 and 2.1, levels A and AA.** Add 2.2 or AAA only when asked. To narrow further, pass
-   `--audits <ids>`.
+   `--audits <ids>`. It takes exact ids, globs and `!` exclusions, so do not list dozens of ids: `'v-*'` (violations
+   only), `'!i-focus-order'` (everything but one audit), `'v-*,i-focus-order'`. Quote it (bash: single quotes).
 3. **Never invent an audit id.** Look ids up with `npx wick-ag-lens audits` (`--id <list> --details`) or the MCP
-   tool `list_audits`. An unknown id is rejected.
+   tool `list_audits`. An unknown id, or a pattern that matches nothing, is rejected.
 4. **Never load the full JSON report into context.** Read it through `summary`, as below.
 
 ## 2. Choose the route
@@ -31,7 +32,7 @@ State the route and why, in one line, before you start.
 1. **A terminal and known selectors (or a single page): use the CLI route below.** This is the cheapest route.
 2. **A terminal, but the page or its login is unknown:** scout first with `agent-browser` (or Playwright MCP), save
    the session, then use the CLI route. See `references/routing.md` in this skill's folder.
-3. **No terminal:** use the WICK MCP tools with `summaryOnly: true`. See `references/routing.md`.
+3. **No terminal:** use the WICK MCP tools (their replies are the short view by default; never pass `full: true`). See `references/routing.md`.
 4. **None of these:** say which tool is missing. Do not guess selectors.
 
 Do not pick the WICK MCP tools just because they are installed. Use them with a terminal only when you must see
@@ -91,7 +92,7 @@ You cannot change the model this session runs on, so choose how to split the wor
   and were later fixed, since they are not in the final counts.
 - **Prioritized Remediation Table:** grouped `Critical` → `Serious` → `Moderate` → `Minor`.
   - Columns: `Severity | Audit ID | Step | Selector | Fix`.
-  - Include the `htmlSnippet` of each issue.
+  - Include the HTML snippet of each issue (the `html:` line in `summary --audit`).
   - Take the Fix text from `summary --audit`, never from memory. Then show the corrected code for that snippet.
   - Cover every selector the summary lists. If there are many, group identical fixes and list their selectors.
     Do not drop any.

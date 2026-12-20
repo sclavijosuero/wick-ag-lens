@@ -126,7 +126,7 @@ test('MCP: wcagVersions / wcagLevels report exactly the legends the extension sh
   try {
     const results = new Map();
     for (const combo of COMBOS) {
-      const res = await callTool(client, 'audit_baseline', { url: `${baseURL}/wcag-filters.html`, requestedAudits: FEATURES, ...combo.mcp });
+      const res = await callTool(client, 'audit_baseline', { url: `${baseURL}/wcag-filters.html`, requestedAudits: FEATURES, ...combo.mcp, full: true });
       expect(res.isError, res.text).toBe(false);
       results.set(combo.name, legendsByAudit(res.json.audit_trail[0]));
     }
@@ -149,16 +149,16 @@ test('MCP: the tools, the session protocol, and the screenshot option', { tag: '
 
     // baseline (1 step) -> interact_and_diff (ONE step, only what changed) -> get_audit_trail (the whole session)
     const audits = ['v-empty-buttons', 'v-missing-alt'];
-    const baseline = await callTool(client, 'audit_baseline', { url: `${baseURL}/focus-demo.html`, requestedAudits: audits });
+    const baseline = await callTool(client, 'audit_baseline', { url: `${baseURL}/focus-demo.html`, requestedAudits: audits, full: true });
     expect(baseline.isError).toBe(false);
     expect(baseline.json.audit_trail).toHaveLength(1);
     expect(Object.keys(baseline.json.audit_trail[0])).not.toContain('screenshot_base64');   // only with includeScreenshot
-    const diff = await callTool(client, 'interact_and_diff', { action: 'click', target: '#show-more', requestedAudits: audits });
+    const diff = await callTool(client, 'interact_and_diff', { action: 'click', target: '#show-more', requestedAudits: audits, full: true });
     expect(diff.json.step).toBe(2);
     expect(diff.json.interaction).toMatchObject({ action: 'click', selector: '#show-more' });
     expect(selectorsFor(diff.json, 'v-empty-buttons')).toEqual(['#wishlist']);
     expect(selectorsFor(diff.json, 'v-missing-alt')).toEqual(['#promo']);
-    const trail = await callTool(client, 'get_audit_trail', {});
+    const trail = await callTool(client, 'get_audit_trail', { full: true });
     expect(trail.json.audit_trail.map((s) => s.step)).toEqual([1, 2]);
     expect(selectorsFor(trail.json.audit_trail[0], 'v-empty-buttons')).toEqual([]);
     expect(selectorsFor(trail.json.audit_trail[1], 'v-empty-buttons')).toEqual(['#wishlist']);
@@ -172,10 +172,10 @@ test('MCP: the tools, the session protocol, and the screenshot option', { tag: '
     expect(saved.json.global_summary).toEqual(trail.json.global_summary);
     expect(saved.json).not.toHaveProperty('audit_trail');
     expect(saved.text.length).toBeLessThan(500);
-    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(trail.json);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(trail.raw);   // the file is the report exactly as full: true returns it
     expect(saved.json.output_file.bytes).toBe(fs.statSync(file).size);
 
-    const shot = await callTool(client, 'audit_baseline', { url: `${baseURL}/good.html`, requestedAudits: ['v-doc-title'], includeScreenshot: true });
+    const shot = await callTool(client, 'audit_baseline', { url: `${baseURL}/good.html`, requestedAudits: ['v-doc-title'], includeScreenshot: true, full: true });
     expect(shot.json.audit_trail[0].screenshot_base64).toMatch(/^\/9j\//);        // raw JPEG, base64
   } finally { await client.close(); }
 });

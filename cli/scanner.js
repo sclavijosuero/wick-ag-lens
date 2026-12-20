@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import catalog from './audit-catalog.cjs';
+import reportFormat from './report-format.cjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,7 +13,8 @@ export class WICKScanner {
         this.browser = null;
         this.context = null;
         this.page = null;
-        this.auditTrail = [];
+        this.auditTrail = [];   // the steps as the audit builds them (the old layout: selector, htmlSnippet, issueText, legend on every element)
+        this.elementTable = new reportFormat.ElementTable();   // gives every distinct element one id for the whole session (see report-format.cjs)
         this.lastSnapshot = [];
         this.stepCounter = 0;
         this.auditDictionary = {};
@@ -409,12 +411,18 @@ export class WICKScanner {
         );
     }
 
+    // The report in format 2: one element_table, and findings that point to it (see report-format.cjs)
     getAuditTrail() {
-        return {
+        return reportFormat.encodeReport({
             ...this.topLevelMetadata,
             audit_trail: this.auditTrail,
             audit_dictionary: this.auditDictionary
-        };
+        }, this.elementTable);
+    }
+
+    // One step on its own in format 2, with the element_table entries it needs (the same ids as getAuditTrail uses)
+    encodeStep(step) {
+        return reportFormat.encodeStep(step, this.elementTable);
     }
 
     async close() {

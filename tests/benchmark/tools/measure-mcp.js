@@ -1,6 +1,7 @@
 // Measures how big every reply of the wick-ag-lens MCP server is on the benchmark journey. No LLM, no tokens spent.
 //   FIXTURE_PORT=4470 node tests/fixtures/server.js          (in another terminal)
-//   node tests/benchmark/tools/measure-mcp.js [http://127.0.0.1:4470] [out.json]
+//   node tests/benchmark/tools/measure-mcp.js [http://127.0.0.1:4470] [out.json] [--full]
+//   (--full asks every call for the raw JSON; without it the replies are the short text view, the default since 4.0.0)
 // It calls the tools in the order an agent would (audit_baseline, 15 x interact_and_diff, get_audit_trail with and without
 // outputFile) and records, per call: bytes, an estimated token range (bytes / 4 to bytes / 3, a rule of thumb for JSON; the real
 // count depends on the model's tokenizer) and the time. It measures the TOOL side only: it says nothing about what an agent decides.
@@ -10,8 +11,11 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { SHOP_PATH, LOGIN_PATH, CREDENTIALS, AUDITS, STEPS } = require('../journey');
 
-const BASE = process.argv[2] || 'http://127.0.0.1:4470';
-const OUT = process.argv[3];
+const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const BASE = positional[0] || 'http://127.0.0.1:4470';
+const OUT = positional[1];
+// Default: measure the replies an agent gets today (the short text view). --full measures the raw JSON replies (full: true), as in 3.1.0 and earlier.
+const replyMode = process.argv.includes('--full') ? { full: true } : {};
 const PKG = path.join(__dirname, '..', '..', '..', 'cli');
 const tokens = (bytes) => ({ low: Math.round(bytes / 4), high: Math.round(bytes / 3) });
 
@@ -39,14 +43,15 @@ async function session(name, filters) {
   try {
     const { tools } = await client.listTools();
     const schemaBytes = Buffer.byteLength(JSON.stringify(tools));
-    await call('baseline', 'audit_baseline', { url: BASE + SHOP_PATH, loginUrl: BASE + LOGIN_PATH, user: CREDENTIALS.user, pass: CREDENTIALS.password, ...filters });
+    await call('baseline', 'audit_baseline', { url: BASE + SHOP_PATH, loginUrl: BASE + LOGIN_PATH, user: CREDENTIALS.user, pass: CREDENTIALS.password, ...filters, ...replyMode });
     for (const [i, s] of STEPS.entries()) {
       const [action, target, value] = s.split('::');
-      await call(`step ${i + 1}: ${s}`, 'interact_and_diff', { action, target, ...(value !== undefined ? { value } : {}), ...filters });
+      await call(`step ${i + 1}: ${s}`, 'interact_and_diff', { action, target, ...(value !== undefined ? { value } : {}), ...filters, ...replyMode });
     }
     const file = path.join(os.tmpdir(), `wick-measure-${name}.json`);
     const confirmation = await call('get_audit_trail with outputFile', 'get_audit_trail', { outputFile: file });
-    const full = await call('get_audit_trail (full)', 'get_audit_trail', {});
+    await call('get_audit_trail (default: short view)', 'get_audit_trail', {});
+    const full = await call('get_audit_trail (full)', 'get_audit_trail', { full: true });
     const fileBytes = fs.statSync(file).size;
     fs.rmSync(file, { force: true });
     return { name, filters, schema: { tools: tools.length, bytes: schemaBytes, tokens: tokens(schemaBytes) }, fileBytes, calls, confirmationText: confirmation, fullBytes: Buffer.byteLength(full) };

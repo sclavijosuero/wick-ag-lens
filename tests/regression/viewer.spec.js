@@ -61,6 +61,56 @@ test('viewer: a 3.0.0 report file (log lines + JSON), no-screenshot placeholder,
   await expect(page.locator('#err')).toContainText('audit_trail');
 });
 
+// A file dropped on the page (not picked with the button) takes the same path: both report layouts must load, and a read failure
+// says why instead of a bare "Could not read file."
+const dropFile = (page, name, text) => page.evaluate(({ name, text }) => {
+  const dt = new DataTransfer();
+  dt.items.add(new File([text], name, { type: 'application/json' }));
+  window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+}, { name, text });
+
+test('viewer: dropping a report in format 2 or in the old layout loads it; a failed read says why', { tag: '@viewer' }, async ({ page, baseURL }) => {
+  const { stdout, report } = await audit(`${baseURL}/focus-demo.html`, ['--audits', 'v-empty-buttons,v-missing-alt', '--step', 'click::#show-more']);
+  await page.goto(viewerUrl);
+  await dropFile(page, 'new-layout.json', stdout);                         // report format 2, as the CLI prints it
+  await expect(page.locator('#meta')).toContainText('new-layout.json · 2 steps');
+  await dropFile(page, 'old-layout.json', JSON.stringify(report));         // the layout of 3.1.0 and earlier (expanded)
+  await expect(page.locator('#meta')).toContainText('old-layout.json · 2 steps');
+  await expect(page.locator('button.step')).toHaveCount(2);
+
+  // a file the browser cannot read: the message carries the browser's reason and a way out
+  await page.goto(viewerUrl);
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    const f = new File(['{}'], 'locked.json');
+    f.text = () => Promise.reject(new DOMException('The requested file could not be read', 'NotReadableError'));
+    Object.defineProperty(dt, 'files', { value: [f] });
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('#err')).toContainText('Could not read "locked.json" (NotReadableError');
+  await expect(page.locator('#err')).toContainText('Open JSON file');
+});
+
+test('viewer: the theme button shows the current choice and cycles Auto, Light, Dark', { tag: '@viewer' }, async ({ page }) => {
+  await page.goto(viewerUrl);
+  const btn = page.locator('#themeBtn');
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme || 'auto');
+  await page.evaluate(() => { try { localStorage.clear(); } catch (e) { /* blocked */ } });
+  await page.reload();
+  await expect(btn).toHaveText('Theme: Auto');
+  expect(await theme()).toBe('auto');
+  await expect(btn).toHaveAttribute('title', /Auto \(follows your system\).*Click for Light/);
+  await btn.click();
+  await expect(btn).toHaveText('Theme: Light');
+  expect(await theme()).toBe('light');
+  await btn.click();
+  await expect(btn).toHaveText('Theme: Dark');
+  expect(await theme()).toBe('dark');
+  await btn.click();
+  await expect(btn).toHaveText('Theme: Auto');
+  expect(await theme()).toBe('auto');
+});
+
 // The promo screenshots of the viewer (documentation) on a realistic storefront: step 2 reveals two defects, step 3 one more.
 test.describe('viewer: the focus-order tab on a storefront', () => {
   test.use({ viewport: { width: 1400, height: 1165 }, deviceScaleFactor: 2 });

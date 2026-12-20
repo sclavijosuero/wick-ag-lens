@@ -212,45 +212,121 @@
     return `${DETECTION_LABELS[i.detection] || i.detection}${i.detection_note ? ' - ' + decodeEntities(i.detection_note) : ''}`;
   }
 
-  $('themeBtn').addEventListener('click', () => {
+  // Theme: three choices, shown on the button. Auto follows the system setting, Light and Dark force one.
+  // Click to go to the next one: Auto -> Light -> Dark -> Auto. The choice is remembered when the browser allows it.
+  const THEMES = ['auto', 'light', 'dark'];
+  const THEME_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  function applyTheme(mode) {
     const root = document.documentElement;
-    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    root.dataset.theme = dark ? 'light' : 'dark';
+    if (mode === 'auto') delete root.dataset.theme; else root.dataset.theme = mode;
+    const next = THEMES[(THEMES.indexOf(mode) + 1) % THEMES.length];
+    const btn = $('themeBtn');
+    btn.textContent = `Theme: ${THEME_LABELS[mode]}`;
+    btn.title = `Theme: ${THEME_LABELS[mode]}${mode === 'auto' ? ' (follows your system)' : ''}. Click for ${THEME_LABELS[next]}. Options: Auto (follows your system), Light, Dark.`;
+    btn.dataset.mode = mode;
+    try { localStorage.setItem('wick-viewer-theme', mode); } catch (e) { /* storage can be blocked (file:// or private window): the choice just is not remembered */ }
+  }
+  let savedTheme = 'auto';
+  try { const s = localStorage.getItem('wick-viewer-theme'); if (THEMES.includes(s)) savedTheme = s; } catch (e) { /* ignore */ }
+  applyTheme(savedTheme);
+  $('themeBtn').addEventListener('click', () => {
+    applyTheme(THEMES[(THEMES.indexOf($('themeBtn').dataset.mode) + 1) % THEMES.length]);
   });
 
   // ---------- file loading ----------
-  function showError(msg) { const e = $('err'); if (e) e.textContent = msg || ''; }
+  // The error line is part of the welcome screen; once a report is shown it is gone, so a failed second file is reported in the header
+  function showError(msg) {
+    const e = $('err');
+    if (e) e.textContent = msg || '';
+    else if (msg) $('meta').textContent = msg;
+  }
 
-  function loadFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onerror = () => showError('Could not read file.');
-    reader.onload = () => {
-      try {
-        // CLI stdout redirected to a file starts with "[Audit] ..." log lines before the JSON; skip them.
-        let text = String(reader.result).replace(/^﻿/, '');
-        if (!/^\s*\{/.test(text)) {
-          const start = text.search(/^\{\s*$/m);
-          if (start !== -1) text = text.slice(start);
-        }
-        const data = JSON.parse(text);
-        if (!data || !Array.isArray(data.audit_trail)) throw new Error('No "audit_trail" array found in this file.');
-        data.derived = derive(data);
-        Object.assign(state, { data, idx: 0, tab: 'new', sev: '', q: '' });
-        state.expanded.clear();
-        $('meta').textContent = `${file.name} · ${data.audit_trail.length} steps` +
-          (data.timestamp ? ` · ${new Date(data.timestamp).toLocaleString()}` : '');
-        render();
-      } catch (err) {
-        showError('Invalid file: ' + err.message);
+  // Report format 2 (report_format: 2) keeps each page element once in element_table and points to it from the findings
+  // ({ el, issue, type } instead of { selector, htmlSnippet, issueText, legend }). Turn it back into the layout the rest of
+  // this page reads. A report from 3.1.0 or earlier has no report_format and is used as it is. Same logic as cli/report-format.cjs
+  // (this page is a single file, so it cannot require it).
+  function expandReport(data) {
+    if (!data || Number(data.report_format) < 2 || !data.element_table) return data;
+    const entries = data.element_table;
+    const walk = (n) => {
+      if (Array.isArray(n)) return n.map(walk);
+      if (!n || typeof n !== 'object') return n;
+      if (typeof n.el === 'string' && entries[n.el]) {
+        const { el, issue, type, ...rest } = n;
+        const out = { selector: entries[el].sel, htmlSnippet: entries[el].html };
+        if (issue !== undefined) out.issueText = issue;
+        if (type !== undefined) out.legend = type;
+        return Object.assign(out, rest);
       }
+      return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, walk(v)]));
     };
-    reader.readAsText(file);
+    const { report_format, element_table, ...rest } = data;
+    rest.audit_trail = (data.audit_trail || []).map((step) => {
+      const out = { ...step };
+      for (const part of ['new_findings', 'resolved_findings', 'page_state_maps']) if (step[part] !== undefined) out[part] = walk(step[part]);
+      return out;
+    });
+    return rest;
+  }
+
+  // The text of a File. Blob.text() first, FileReader as the fallback; both report WHY a read failed (the browser's reason).
+  function readFileText(file) {
+    if (typeof file.text === 'function') return file.text();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error || new Error('unknown reason'));
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(file);
+    });
+  }
+
+  function showReport(text, name) {
+    // CLI stdout redirected to a file starts with "[Audit] ..." log lines before the JSON; skip them.
+    text = text.replace(/^﻿/, '');
+    if (!/^\s*\{/.test(text)) {
+      const start = text.search(/^\{\s*$/m);
+      if (start !== -1) text = text.slice(start);
+    }
+    const data = expandReport(JSON.parse(text));   // the old layout and report format 2 both end up in the layout this page reads
+    if (!data || !Array.isArray(data.audit_trail)) throw new Error('No "audit_trail" array found in this file.');
+    data.derived = derive(data);
+    Object.assign(state, { data, idx: 0, tab: 'new', sev: '', q: '' });
+    state.expanded.clear();
+    $('meta').textContent = `${name} · ${data.audit_trail.length} steps` +
+      (data.timestamp ? ` · ${new Date(data.timestamp).toLocaleString()}` : '');
+    render();
+  }
+
+  async function loadFile(file) {
+    if (!file) { showError('No file received. Drop a .json file, or use "Open JSON file" above.'); return; }
+    let text;
+    try {
+      text = await readFileText(file);
+    } catch (err) {
+      // Say why: a file dragged from an editor, a zip or a folder view, or one moved, locked or changed since it was picked, cannot always be read
+      const why = err && (err.name || err.message) ? `${err.name || 'Error'}${err.message ? ': ' + err.message : ''}` : 'unknown reason';
+      showError(`Could not read "${file.name}" (${why}). Try "Open JSON file" above instead of dragging, or copy the file to a normal folder first.`);
+      return;
+    }
+    try {
+      showReport(text, file.name);
+      showError('');
+    } catch (err) {
+      showError('Invalid file: ' + err.message);
+    }
   }
   $('fileInput').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
   ['dragenter', 'dragover'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); const d = $('drop'); if (d) d.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); const d = $('drop'); if (d) d.classList.remove('over'); }));
-  window.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
+  window.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    // files first; some browsers fill items instead of files for a dropped file
+    let file = dt && dt.files && dt.files[0];
+    if (!file && dt && dt.items) {
+      for (const item of dt.items) { if (item.kind === 'file') { file = item.getAsFile(); if (file) break; } }
+    }
+    loadFile(file);
+  });
 
   // ---------- data model ----------
   // findings: { Group: { Category: [ {auditId, audit, severity, elements:[]} ] } } -> flat rows
@@ -387,11 +463,15 @@
         h('span', {},
           h('div', { class: 'action' }, step.interaction?.action || 'step'),
           h('div', { class: 'sel' }, step.interaction?.selector || ''),
-          h('div', { class: 'chips' }, chips), delta, info))));
+          h('div', { class: 'chips' }, chips), delta, info,
+          step.execution_time_ms != null ? h('div', { class: 'info', title: AUDIT_TIME_TIP }, `Audits ran in ${step.execution_time_ms} ms`) : null))));
     });
 
     return h('aside', { 'aria-label': 'Timeline of steps' }, summary, h('h2', {}, 'Steps timeline'), list);
   }
+
+  // shown on the step's card and in the steps timeline
+  const AUDIT_TIME_TIP = 'Time spent running the audits once the page was considered stable. It does not include page load or waiting for the page to settle.';
 
   function selectStep(i) {
     state.idx = Math.max(0, Math.min(state.data.audit_trail.length - 1, i));
@@ -445,9 +525,7 @@
       h('div', { class: 'head' },
         h('h3', {}, `Step ${d.stepNo} · ${step.interaction?.action || ''}`),
         h('span', { class: 'mono' }, step.interaction?.selector || ''),
-        step.execution_time_ms != null ? h('span', {
-          class: 'chip', title: 'Time spent running the audits once the page was considered stable. It does not include page load or waiting for the page to settle.',
-        }, `Audits ran in ${step.execution_time_ms} ms`) : null),
+        step.execution_time_ms != null ? h('span', { class: 'chip', title: AUDIT_TIME_TIP }, `Audits ran in ${step.execution_time_ms} ms`) : null),
       step.url ? h('div', { class: 'head url' }, step.url) : null,
       banner,
       h('div', { class: 'viewer' }, h('div', { class: 'viewer-wrap' }, img)));
