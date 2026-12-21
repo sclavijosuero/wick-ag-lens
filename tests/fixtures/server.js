@@ -54,7 +54,14 @@ http.createServer(async (req, res) => {
 
   // Readiness probe used by playwright.config.js. Bump the version in the route name whenever routes are added: a stale server
   // (e.g. left running by an open Playwright UI) does not answer here, so the run fails loudly instead of using old routes.
-  if (url.pathname === '/__fixture-server-v3') return res.writeHead(200, { 'Content-Type': 'text/plain' }).end('fixture-server v3');
+  if (url.pathname === '/__fixture-server-v4') return res.writeHead(200, { 'Content-Type': 'text/plain' }).end('fixture-server v4');
+
+  // /delay/<ms>: answers after that many milliseconds (at most 10 s). Used by settle-demo.html to prove the scanner waits for a request in flight.
+  const delay = url.pathname.match(/^\/delay\/(\d{1,5})$/);
+  if (delay) {
+    const ms = Math.min(10000, Number(delay[1]));
+    return setTimeout(() => res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}'), ms);
+  }
 
   if (req.method === 'POST' && url.pathname === '/login') {
     const f = await readForm(req);

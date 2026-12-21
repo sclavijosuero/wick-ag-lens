@@ -1,0 +1,149 @@
+{
+  "measured": "2026-12-21T00:47:08.507Z",
+  "node": "v26.13.0",
+  "platform": "win32 x64",
+  "cpus": 14,
+  "audits": "all",
+  "runs": 3,
+  "journeys": {
+    "stress (about 1,500 elements, then 2,400)": {
+      "steps": [
+        {
+          "action": "navigate",
+          "selector": "Initial Page Load"
+        },
+        {
+          "action": "click",
+          "selector": "#load-more"
+        },
+        {
+          "action": "wait",
+          "selector": "300"
+        },
+        {
+          "action": "click",
+          "selector": "#load-more"
+        }
+      ],
+      "modes": {
+        "noImages": {
+          "stepMedianMs": [
+            443,
+            661,
+            644,
+            959
+          ],
+          "totalAuditMedianMs": 2793,
+          "wallMedianMs": 10290,
+          "everyRun": [
+            {
+              "wallMs": 10379,
+              "stepMs": [
+                443,
+                661,
+                757,
+                959
+              ]
+            },
+            {
+              "wallMs": 9877,
+              "stepMs": [
+                399,
+                584,
+                602,
+                900
+              ]
+            },
+            {
+              "wallMs": 10290,
+              "stepMs": [
+                455,
+                675,
+                644,
+                1019
+              ]
+            }
+          ]
+        },
+        "withImages": {
+          "stepMedianMs": [
+            466,
+            685,
+            611,
+            974
+          ],
+          "totalAuditMedianMs": 2818,
+          "wallMedianMs": 10400,
+          "everyRun": [
+            {
+              "wallMs": 10400,
+              "stepMs": [
+                466,
+                646,
+                590,
+                974
+              ]
+            },
+            {
+              "wallMs": 10434,
+              "stepMs": [
+                465,
+                685,
+                662,
+                1006
+              ]
+            },
+            {
+              "wallMs": 10389,
+              "stepMs": [
+                551,
+                758,
+                611,
+                902
+              ]
+            }
+          ]
+        },
+        "withBoxes": {
+          "stepMedianMs": [
+            547,
+            767,
+            743,
+            1114
+          ],
+          "totalAuditMedianMs": 3273,
+          "wallMedianMs": 10982,
+          "everyRun": [
+            {
+              "wallMs": 10993,
+              "stepMs": [
+                557,
+                747,
+                816,
+                1153
+              ]
+            },
+            {
+              "wallMs": 10982,
+              "stepMs": [
+                505,
+                1035,
+                743,
+                1079
+              ]
+            },
+            {
+              "wallMs": 10882,
+              "stepMs": [
+                547,
+                767,
+                696,
+                1114
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

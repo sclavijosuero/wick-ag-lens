@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Nested boxes: first frame</title>
+  <style>
+    html, body { margin: 0; padding: 0; }
+    .at { position: absolute; display: block; margin: 0; padding: 0; border: 0; background: #ddd; }
+    #a-light { left: 15px; top: 20px; width: 70px; height: 22px; }
+    #host-a { position: absolute; left: 120px; top: 20px; }
+    #frame-b { position: absolute; left: 60px; top: 110px; width: 460px; height: 260px; border: 3px solid #666; padding: 5px; box-sizing: content-box; }
+  </style>
+</head>
+<body>
+  <button id="a-light" class="at" type="button"></button>
+  <x-box id="host-a"></x-box>
+  <iframe id="frame-b" src="/nested-boxes-frame-b.html" title="Second frame"></iframe>
+  <script>
+    customElements.define('x-box', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<style>button { position: absolute; margin: 0; padding: 0; border: 0; background: #ddd; width: 44px; height: 28px; }</style>' +
+          '<button id="a-shadow" type="button"></button>';
+      }
+    });
+  </script>
+</body>
+</html>

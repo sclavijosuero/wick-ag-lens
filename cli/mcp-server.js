@@ -4,12 +4,13 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import fs from "fs";
 import path from "path";
-import { WICKScanner } from "./scanner.js";
+import { WICKScanner, DEFAULT_SCREENSHOT_QUALITY } from "./scanner.js";
 import catalog from "./audit-catalog.cjs";
 import summary from "./report-summary.cjs";
 
 const SUMMARY_HINT = "Snippets, issue text and the fix for one audit: get_audit_trail with auditId.";
 const fullSchema = z.boolean().optional().describe("If true, reply with the full JSON of this step instead of the short text view. Expensive in tokens: leave it out unless you need the raw data in the conversation. By default the reply is a short text view of this step (every new finding with its audit id, severity, element count and all selectors; resolved findings by id). The full data stays in the session: get it with get_audit_trail (outputFile, auditId or summary).");
+const includeBoxesSchema = z.boolean().optional().describe("If true (and includeScreenshot is true too; without a screenshot it has no effect), also record where every element the audits return is on the screenshot: x, y, width, height in CSS pixels, so the report viewer can highlight it. Off by default. It only shows in the full JSON ('boxes' of each step), and in the saved file.");
 const summaryOnlySchema = z.boolean().optional().describe("Deprecated, kept so existing prompts keep working: the short text view is now the default. summaryOnly: false is the same as full: true.");
 
 // The short text view is the default reply. The raw JSON is sent only on request (full: true, or the old summaryOnly: false)
@@ -67,11 +68,12 @@ server.tool(
     wcagLevels: z.array(z.string()).optional().describe("Optional WCAG levels to filter by (e.g., ['A', 'AA', 'AAA'])."),
     // Viewport, screenshots & SPA timing
     includeScreenshot: z.boolean().optional().describe("If true, includes a Base64 JPEG screenshot of the rendered page."),
-    screenshotQuality: z.number().min(1).max(100).optional().describe("JPEG screenshot quality from 1 to 100 (defaults to 70)."),
+    screenshotQuality: z.number().min(1).max(100).optional().describe(`JPEG screenshot quality from 1 to 100 (defaults to ${DEFAULT_SCREENSHOT_QUALITY}).`),
     viewportWidth: z.number().optional().describe("Viewport width in pixels (defaults to 1280)."),
     viewportHeight: z.number().optional().describe("Viewport height in pixels (defaults to 800)."),
     waitMs: z.number().optional().describe("Optional pause duration in milliseconds after load for SPA hydration."),
     waitForSelector: z.string().optional().describe("Optional CSS selector to wait for before running the baseline audit."),
+    includeBoxes: includeBoxesSchema,
     full: fullSchema,
     summaryOnly: summaryOnlySchema
   },
@@ -127,6 +129,7 @@ server.tool(
 
       // 2. Scope Filters & Hydration Timing
       const filters = {
+        includeBoxes: Boolean(args.includeBoxes && args.includeScreenshot),
         requestedAudits,
         wcagVersions: args.wcagVersions ? args.wcagVersions.map(v => v.toUpperCase()) : [],
         wcagLevels: args.wcagLevels ? args.wcagLevels.map(l => l.toUpperCase()) : []
@@ -143,7 +146,7 @@ server.tool(
         filters, 
         args.includeScreenshot || false,
         timingOpts,
-        args.screenshotQuality ?? 70
+        args.screenshotQuality ?? DEFAULT_SCREENSHOT_QUALITY
       );
 
       const trail = activeScanner.getAuditTrail();
@@ -175,7 +178,8 @@ server.tool(
     wcagVersions: z.array(z.string()).optional(),
     wcagLevels: z.array(z.string()).optional(),
     includeScreenshot: z.boolean().optional(),
-    screenshotQuality: z.number().min(1).max(100).optional().describe("JPEG screenshot quality from 1 to 100 (defaults to 70)."),
+    screenshotQuality: z.number().min(1).max(100).optional().describe(`JPEG screenshot quality from 1 to 100 (defaults to ${DEFAULT_SCREENSHOT_QUALITY}).`),
+    includeBoxes: includeBoxesSchema,
     full: fullSchema,
     summaryOnly: summaryOnlySchema
   },
@@ -193,6 +197,7 @@ server.tool(
       };
 
       const filters = {
+        includeBoxes: Boolean(args.includeBoxes && args.includeScreenshot),
         requestedAudits,
         wcagVersions: args.wcagVersions ? args.wcagVersions.map(v => v.toUpperCase()) : [],
         wcagLevels: args.wcagLevels ? args.wcagLevels.map(l => l.toUpperCase()) : []
@@ -202,7 +207,7 @@ server.tool(
         step, 
         filters, 
         args.includeScreenshot || false,
-        args.screenshotQuality ?? 70
+        args.screenshotQuality ?? DEFAULT_SCREENSHOT_QUALITY
       );
 
       if (!wantsFull(args)) {

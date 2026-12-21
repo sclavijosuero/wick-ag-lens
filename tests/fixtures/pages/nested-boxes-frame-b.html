@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Nested boxes: second frame</title>
+  <style>
+    html, body { margin: 0; padding: 0; }
+    .at { position: absolute; display: block; margin: 0; padding: 0; border: 0; background: #ddd; }
+    #b-light { left: 25px; top: 15px; width: 66px; height: 20px; }
+    #b-zero { position: absolute; left: 140px; top: 18px; display: block; width: 0; height: 0; }
+    #host-outer { position: absolute; left: 30px; top: 70px; }
+  </style>
+</head>
+<body>
+  <button id="b-light" class="at" type="button"></button>
+  <a id="b-zero" href="#zero"></a>
+  <x-outer id="host-outer"></x-outer>
+  <script>
+    // a shadow root inside a shadow root: the empty button is two shadow boundaries deep
+    customElements.define('x-inner', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<style>button { position: absolute; margin: 0; padding: 0; border: 0; background: #ddd; width: 52px; height: 30px; left: 70px; top: 40px; }</style>' +
+          '<button id="b-deep" type="button"></button>';
+      }
+    });
+    customElements.define('x-outer', class extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>button { position: absolute; margin: 0; padding: 0; border: 0; background: #ddd; width: 48px; height: 24px; }</style>' +
+          '<button id="b-shadow" type="button"></button><x-inner id="host-inner"></x-inner>';
+      }
+    });
+  </script>
+</body>
+</html>

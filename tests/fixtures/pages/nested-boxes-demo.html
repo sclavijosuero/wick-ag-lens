@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Nested frames and shadow DOM demo</title>
+  <!-- Elements of every kind at known positions, to check where --boxes puts them (tests/regression/boxes.spec.js):
+       the top page has a shadow root, the first frame (same origin, with a border and padding) has another and holds a second frame,
+       and the second frame has a shadow root inside a shadow root. Every empty button is an audit finding (v-empty-buttons). -->
+  <style>
+    html, body { margin: 0; padding: 0; }
+    .at { position: absolute; display: block; margin: 0; padding: 0; border: 0; background: #ddd; }
+    #top-light { left: 40px; top: 30px; width: 50px; height: 24px; }
+    #host-top { position: absolute; left: 120px; top: 30px; }
+    #frame-a { position: absolute; left: 100px; top: 150px; width: 640px; height: 420px; border: 4px solid #333; padding: 6px; box-sizing: content-box; }
+  </style>
+</head>
+<body>
+  <h1 style="position:absolute;left:300px;top:0;margin:0;font-size:16px">Nested frames and shadow DOM</h1>
+  <button id="top-light" class="at" type="button"></button>
+  <x-box id="host-top"></x-box>
+  <iframe id="frame-a" src="/nested-boxes-frame-a.html" title="First frame"></iframe>
+  <script>
+    customElements.define('x-box', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<style>button { position: absolute; margin: 0; padding: 0; border: 0; background: #ddd; width: 40px; height: 26px; }</style>' +
+          '<button id="top-shadow" type="button"></button>';
+      }
+    });
+  </script>
+</body>
+</html>

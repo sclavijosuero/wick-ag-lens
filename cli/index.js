@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { WICKScanner } from './scanner.js';
+import { WICKScanner, DEFAULT_SCREENSHOT_QUALITY } from './scanner.js';
 import catalog from './audit-catalog.cjs';
 import summary from './report-summary.cjs';
 import fs from 'fs';
@@ -37,7 +37,8 @@ program.command('audit <url>')
   .option('-w, --width <pixels>', 'Sets the viewport width to test responsive layouts (defaults to 1280)', parseInt)
   .option('-H, --height <pixels>', 'Sets the viewport height to test responsive layouts (defaults to 800)', parseInt)
   .option('-s, --screenshot', 'Includes a Base64 JPEG screenshot of the rendered page inside the final JSON output')
-  .option('-q, --screenshot-quality <quality>', 'JPEG quality setting from 1 to 100 when -s is enabled (defaults to 70)', parseInt)
+  .option('--boxes', 'With -s: also record where every element the audits return is on the screenshot (x, y, width, height), so the report viewer can highlight it')
+  .option('-q, --screenshot-quality <quality>', 'JPEG quality setting from 1 to 100 when -s is enabled (defaults to ' + DEFAULT_SCREENSHOT_QUALITY + ')', parseInt)
   .option('--wait-ms <milliseconds>', 'Explicit pause duration in milliseconds after networkidle to let client-side routers or slow animations settle', parseInt)
   .option('--wait-for-selector <selector>', 'Halts audit execution until a specific CSS selector mounts in the DOM')
   .option('--step <step>', 'Repeatable post-baseline interaction step (e.g., "click::#btn", "fill::#q::text"). Can be repeated', collectSteps, [])
@@ -121,13 +122,15 @@ program.command('audit <url>')
       }
 
       // 2. Build Rule & WCAG Scope Filters
+      if (options.boxes && !options.screenshot) console.error('[Audit] --boxes has no effect without -s (the boxes are drawn over the screenshots).');
       const filters = {
+          includeBoxes: Boolean(options.boxes && options.screenshot),
           requestedAudits,
           wcagVersions: options.wcagVersion ? options.wcagVersion.split(',').map(s => s.trim().toUpperCase()) : [],
           wcagLevels: options.wcagLevel ? options.wcagLevel.split(',').map(s => s.trim().toUpperCase()) : []
       };
 
-      const screenshotQuality = options.screenshotQuality ?? 70;
+      const screenshotQuality = options.screenshotQuality ?? DEFAULT_SCREENSHOT_QUALITY;
       
       // 3. Execute Baseline Audit (Step 1)
       current.stage = 'baseline';

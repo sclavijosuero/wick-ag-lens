@@ -107,6 +107,40 @@ test.describe('report output', () => {
     expect((await runCli(['summary', file, '--json'])).stdout).toBe((await runCli(['summary', oldFile, '--json'])).stdout);
   });
 
+  test('CLI: an identical screenshot is stored once (screenshot_table); expand() gives every step its image back; the default JPEG quality is 50', { tag: '@cli' }, async ({ baseURL }, testInfo) => {
+    // baseline, a wait (nothing changes), a click that changes the page, then two waits (nothing changes): 5 steps, 2 distinct images
+    const steps = ['--step', 'wait::300', '--step', 'click::#show-more', '--step', 'wait::300', '--step', 'wait::300'];
+    const file = testInfo.outputPath('out', 'dedupe.json');
+    expect((await runCli(['audit', `${baseURL}/focus-demo.html`, ...AUDITS, ...steps, '-s', '--output', file], { timeout: 120_000 })).code).toBe(0);
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(raw.audit_trail.map((s) => s.screenshot)).toEqual(['s1', 's1', 's2', 's2', 's2']);
+    expect(Object.keys(raw.screenshot_table)).toEqual(['s1', 's2']);
+    expect(JSON.stringify(raw.audit_trail)).not.toContain('screenshot_base64');   // the image lives in the table only
+
+    const old = expand(raw);
+    expect(old.screenshot_table).toBeUndefined();
+    expect(old.audit_trail.every((s) => /^\/9j\//.test(s.screenshot_base64))).toBe(true);
+    expect(old.audit_trail[1].screenshot_base64).toBe(old.audit_trail[0].screenshot_base64);   // same image, step 1 and 2
+    expect(old.audit_trail[2].screenshot_base64).not.toBe(old.audit_trail[1].screenshot_base64);
+    expect(encodeReport(old, new ElementTable())).toEqual(raw);                                 // and back again, nothing lost
+    expect(fs.statSync(file).size).toBeLessThan(Buffer.byteLength(JSON.stringify(old)) * 0.8);  // three duplicates of the image are gone
+
+    // no screenshots: no table and no key
+    const plain = await audit(`${baseURL}/focus-demo.html`, AUDITS);
+    expect(plain.raw.screenshot_table).toBeUndefined();
+    expect(JSON.stringify(plain.raw.audit_trail)).not.toMatch(/"screenshot"/);
+
+    // the default quality is 50 (documented in --help), and -q still sets it
+    expect((await runCli(['audit', '--help'])).stdout).toContain('defaults to 50');
+    const sizeAt = async (q) => {
+      const r = await audit(`${baseURL}/focus-demo.html`, [...AUDITS, '-s', ...(q ? ['-q', String(q)] : [])]);
+      return r.report.audit_trail[0].screenshot_base64.length;
+    };
+    const [byDefault, high, low] = [await sizeAt(), await sizeAt(95), await sizeAt(20)];
+    expect(high).toBeGreaterThan(byDefault);
+    expect(low).toBeLessThan(byDefault);
+  });
+
   test('CLI: summary --audit takes globs and ! exclusions; a pattern leaves out audits with no findings', { tag: '@cli' }, async ({ baseURL }, testInfo) => {
     const file = testInfo.outputPath('out', 'pattern.json');
     expect((await runCli(['audit', `${baseURL}/focus-demo.html`, ...AUDITS, '--step', 'click::#show-more', '--output', file])).code).toBe(0);
