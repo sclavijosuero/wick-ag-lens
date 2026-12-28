@@ -14,7 +14,7 @@ It runs the **same 57 heuristic rulesets as the Chrome extension**, across the s
 3. [Step Actions & Keyboard Reference](#step-actions--keyboard-reference)
 4. [CLI Usage Examples](#cli-usage-examples)
 5. [Authentication Strategies (5 Methods)](#authentication-strategies-5-methods)
-6. [Viewing CLI Screenshots](#viewing-cli-screenshots)
+6. [Screenshots and Element Boxes](#screenshots-and-element-boxes)
 7. [Handling Enterprise Firewalls & Cookie Banners](#handling-enterprise-firewalls--cookie-banners)
 8. [MCP Server & AI Agent Integration](#mcp-server--ai-agent-integration)
 9. [AI Agent Skill Setup (`SKILL.md`)](#ai-agent-skill-setup-skillmd)
@@ -869,7 +869,18 @@ A complete, runnable version of these tests (CLI and WICK MCP) runs against a lo
 
 ---
 
-## Viewing CLI Screenshots
+## Screenshots and Element Boxes
+
+Two options record what the page looked like at every step. Both are off by default.
+
+| Option | CLI | WICK MCP | What it adds to the report |
+| :--- | :--- | :--- | :--- |
+| Screenshot | `-s` | `includeScreenshot: true` | A JPEG screenshot of the visible viewport after every step. |
+| Element boxes (new in 4.0.0) | `-s --boxes` | `includeScreenshot: true` and `includeBoxes: true` | Where every element the audits return is on that screenshot. It needs the screenshot: without it, `--boxes` has no effect. |
+
+The [report viewer](#visual-html-report-viewer) shows the screenshot of each step, and with boxes it can highlight the elements over it.
+
+### Screenshots (`-s`)
 
 When you use the `-s` flag (or `includeScreenshot: true` in WICK MCP), the snapshot is embedded dynamically after every action (baseline, clicks, etc.) directly in the JSON output. Each distinct image is written once in `screenshot_table`, and the step points to it with `screenshot` (see [the report layout](#3-element_table-each-page-element-written-once)).
 
@@ -882,7 +893,7 @@ To view the image manually:
 
 ### Element boxes (`--boxes` / `includeBoxes`)
 
-With `-s`, add `--boxes` (WICK MCP: `includeScreenshot: true` and `includeBoxes: true`) to also record **where each element is on the screenshot**. The [report viewer](#visual-html-report-viewer) uses it: the target button of a row highlights that element over the image, and a box you click on the image selects its row. It is off by default, and it has no effect without a screenshot (the CLI prints a line on stderr).
+With `-s`, add `--boxes` (WICK MCP: `includeScreenshot: true` and `includeBoxes: true`) to also record **where each element is on the screenshot**. It is off by default, and it has no effect without a screenshot (the CLI prints a line on stderr). The [report viewer](#visual-html-report-viewer) uses the boxes to draw the elements over the image, with a tooltip and an info panel for each, to show the numbered focus order stops, and to show a picture of the element in every expanded row.
 
 ```bash
 npx wick-ag-lens audit "https://example.com" --step "click::#menu" -s --boxes -o report.json
@@ -894,9 +905,8 @@ npx wick-ag-lens audit "https://example.com" --step "click::#menu" -s --boxes -o
 * **Elements outside the screenshot** (below the fold, or inside a scrolled container) have a box too, but they cannot be drawn: the viewer disables their button and says why. The screenshot is the visible viewport only.
 * **Where it is in the report:** the step has `viewport` and `boxes` (`{ "e12": [x, y, w, h] }`, by `element_table` id), see [the JSON format](#cli--mcp-json-output-format). Read it back with `expandReport()`, which gives `element_boxes: [{ selector, htmlSnippet, box }]`.
 * **Cost:** the boxes are read in the same pass as the audits (one rectangle per element). On a page of about 1,500 audited elements it adds a fraction of the audit time (see the measurements in `tests/benchmark/reports/`), and about 20 bytes per element to the report.
-* **In the viewer:** the findings are a tree: group (Violations & Warnings first, Informative last and folded), category in the order of the extension, then audit, with the count and the severities on every header, "Expand all" / "Collapse all", and a Tree / List switch for the flat list. Hovering a box on the screenshot shows a tooltip, and clicking it opens an info panel for that element, in the corner opposite the box, with a button to its row (the row is selected in the table, and its branch opened). The target button of a row only highlights the box and closes the panel. The target button of a row (also in "Still present" and in the focus order tab) shows the element on the screenshot, "Show all boxes" draws one box per element of the table you are looking at (so a search or a severity filter changes the boxes too), biggest first so small elements stay on top and clickable, and Escape clears the highlight. The severity is told by the colour and by the line, so it also works without colour: Critical is thick and solid, Serious solid, Moderate thinner and solid, Minor dotted, Manual double and Informative thin; a legend next to the button lists the ones drawn. In the **Display Focus Order** tab, the numbered stops are drawn over the screenshot as soon as the tab opens, like the extension does, each with its number (`#4.1` for a stop inside an iframe). Click a number to go to that element's row. **Show focus path** adds the line that joins the stops, in order. A stop that is outside the screenshot is not drawn, but it is not hidden: an arrow with its number sits on the edge it is beyond (`↓ 11–12` for two stops below, `→`, `↑` and `←` for the other sides). Click the arrow to go to the row. A stop that is flagged (focusable in `aria-hidden`) is red.
-* **Resolved findings:** an element that is gone from the page has no box on the current screenshot, so the viewer looks at the step before, where it was last on the page. In the **Resolved** tab each row has a button that goes to that step, on the right tab and row, with the element highlighted on that step's screenshot; a bar at the top says where you are and has a *Back to step N* button. Expanding any row shows a small picture of where its element is (for a resolved row, where it was): a crop of the screenshot with the element marked, or, for an element beyond the visible area, the whole screenshot with an arrow on the edge it is beyond. Expanding a resolved row shows the picture of where the element was (a crop of that step's screenshot with the element marked), which you can click to go there. Nothing is captured again: both come from the screenshot and boxes the report already has.
 * **MCP:** `includeBoxes` shows in the full JSON (`full: true`) and in a saved file (`get_audit_trail` with `outputFile`). The default short text view lists no boxes.
+* **In the viewer:** see [Element Boxes on the Screenshot](#element-boxes-on-the-screenshot--s---boxes), [Display Focus Order](#display-focus-order) and [Resolved Findings](#resolved-findings).
 
 ---
 
@@ -1826,9 +1836,21 @@ The same pages are the base of the package's automated tests (see [`tests/README
 
 ## Visual HTML Report Viewer
 
-The package ships a self-contained, offline viewer that turns the JSON output into a browsable report (step timeline, findings as a tree of group, category and audit, severity filters, search by group, category or audit name, per-element details, and, for a report made with `--boxes`, the elements drawn over the screenshot with an info panel). It is a single HTML file with no dependencies; the JSON is read locally in your browser and is never uploaded.
+The package ships a self-contained, offline viewer that turns the JSON output into a browsable report. It is a single HTML file with no dependencies: the JSON is read locally in your browser and is never uploaded.
 
-**Where to find it** (included in the npm package and tarball):
+What you see depends on how the audit was run:
+
+| Run the audit with | The viewer shows |
+| :--- | :--- |
+| Nothing extra | The steps timeline, the findings as a tree (group, category, audit) with details for every element, and the focus order list. |
+| `-s` (`includeScreenshot` in MCP) | Also **the screenshot of every step**. |
+| `-s --boxes` (`includeScreenshot` and `includeBoxes` in MCP) | Also **the position of every element** on that screenshot: boxes drawn over the image, a tooltip and an info panel for each box, the numbered focus order stops, and a picture of the element in every expanded row. `--boxes` needs `-s`: without a screenshot it has no effect. New in 4.0.0. |
+
+See [Screenshots and Element Boxes](#screenshots-and-element-boxes) for what is recorded and what it costs.
+
+### Open a Report
+
+**Where to find the viewer** (included in the npm package and tarball):
 
 | Install type | Path |
 | :--- | :--- |
@@ -1837,11 +1859,11 @@ The package ships a self-contained, offline viewer that turns the JSON output in
 | Source repo | `cli/report-template/wick-ag-lens-viewer.html` |
 
 **How to use it:**
-1. Save an audit to a file, with `--output` or a plain redirect (the progress lines go to stderr; files saved by 3.0.0 with `[Audit] ...` lines in front of the JSON also load):
+1. Save an audit to a file, with `--output` or a plain redirect (the progress lines go to stderr; files saved by 3.0.0 with `[Audit] ...` lines in front of the JSON also load). Add `-s --boxes` to get the screenshots and the element boxes:
    ```bash
-   npx wick-ag-lens audit "https://example.com" --step "click::#menu" --output report.json
+   npx wick-ag-lens audit "https://example.com" --step "click::#menu" -s --boxes --output report.json
    ```
-   For WICK MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation.
+   For WICK MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation. Make the audits with `includeScreenshot: true` and `includeBoxes: true`.
 2. Open `wick-ag-lens-viewer.html` in any browser (double-click it, or use a `file:///` URL).
 3. Drag `report.json` onto the page, or click **Open JSON file**.
 
@@ -1849,19 +1871,79 @@ When first opened, the viewer waits for a file (drag & drop area):
 
 ![WICK-AG-Lens report viewer, empty state with the drag and drop area](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-empty.png)
 
-Once a report is loaded, it shows the step timeline and, for the selected step, the screenshot and the findings as a tree (group, category, audit), with severity filters, search and per-element details:
+> Any file containing an `audit_trail` array is accepted, including the 3.1.0 and 3.0.0 files.
+
+### The Page at a Glance
+
+Once a report is loaded, the left column is the whole run: the distinct findings counted once, and the **steps timeline**. The right side is the selected step: its screenshot, and below it the findings of that step.
 
 ![WICK-AG-Lens report viewer with an audit report loaded](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded.png)
 
-A report made with `--boxes` (and a screenshot) can draw the elements over the screenshot. Hover a box for a tooltip, click it to open an info panel in the corner opposite the box (selector, HTML, what it is, why it matters, how to fix, and a button to its row in the table):
+**Steps timeline.** One block per step: the action, the findings by severity, how many are new, still present or resolved, and the informative notes. Each block also shows how long its audits ran, with a bar sized against the slowest step: the **slowest** is marked in orange and the **fastest** in green. Click a step, or use the `↑` and `↓` keys, to move between steps. Drag the bar between the timeline and the page to resize the column (or use `←` and `→` on it; double-click or `Home` resets it). The width is remembered.
 
-![WICK-AG-Lens report viewer with all the element boxes shown and the info panel of one element open](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-boxes.png)
+### Findings: Tabs and Tree
 
-The viewer also has a dark theme (toggle it with the **Theme** button):
+The findings of the selected step are in four tabs: **New findings** (first detected at this step), **Still present** (found in earlier steps and still on the page), **Resolved** (no longer on the page) and, when the audit was run, **Display Focus Order**.
+
+In the first three tabs the findings are a **tree**, in the same organization as the extension:
+
+1. **Group:** *Violations & Warnings* first, *Informative & Structure* last.
+2. **Category:** in the order of the extension (Structure & Document, Images & Media, Links & Navigation, and so on).
+3. **Audit:** the most serious first, then in the order of the audit list. Under each audit are its elements, one row each, with severity, issue text and selector.
+
+Every header shows how many elements it holds and their severities, so a folded group still tells you how bad it is. Violations start open and the informative notes start folded (and the audits start folded when there are many rows); **Expand all** and **Collapse all** change everything at once. A **Tree / List** switch gives the flat list of the older versions, with the most serious first.
+
+![The findings tree, with the details of one element expanded: selector, HTML, a picture of where it is on the screenshot, and what, why and how to fix](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-tree.png)
+
+* **Search** looks only at the group, category and audit names (not at selectors or HTML), and the **severity** dropdown filters by severity or issues only. While a filter is on, every branch is open. The Display Focus Order tab has a search of its own.
+* **Click a row** to expand it: selector, HTML, the audit's description, why it matters, how to fix it, how reliable its detection is, and the WCAG links. In a report made with `--boxes`, the expanded row also shows **a picture of the element**: a crop of the screenshot around it with the element marked. An element beyond the visible area has no crop, so the picture shows the nearest edge, a striped area for what lies beyond it, and the distance (for example `↓ 29 px below`) in the colour of its severity. Click the crop to show the element on the large screenshot.
+* **Back to the screenshot:** every row has an up arrow button that scrolls back to the top of the report, so you do not have to scroll up a long list.
+
+### Element Boxes on the Screenshot (`-s --boxes`)
+
+In a report made with `-s --boxes`, every row has a **target button**: it highlights that element over the screenshot and scrolls the screenshot into view. The button is disabled, with a tooltip that says why, for an element that is not on the screenshot (below the fold or in a scrolled container).
+
+![The screenshot with all the element boxes shown, and the info panel of one element open](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-boxes.png)
+
+* **Show all boxes** draws one box for every row of the tab you are looking at, filters included: a search or a severity filter changes the boxes too, and a note under the button counts how many elements are on the screenshot. A small square marks an element of width 0 or only a few pixels, so it is not lost. Boxes are drawn biggest first, so a small element is never hidden under the box around it.
+* **Colour and line** tell the severity (so it also works without colour), and a legend lists the severities that are drawn:
+
+  | Severity | Line |
+  | :--- | :--- |
+  | Critical | 3 px, solid |
+  | Serious | 2.5 px, solid |
+  | Moderate | 2 px, solid |
+  | Minor | 2.5 px, dotted |
+  | Manual | 4 px, double |
+  | Informative | 1.5 px, solid |
+
+* **Hover a box** for a tooltip: the severity and audit, the issue, the selector and the size.
+* **Click a box** to open an **info panel** for the element, in the corner of the screenshot opposite to the box so it does not cover it: the selector and the HTML (each with a copy button), what the audit highlights, why it matters, how to fix it and the WCAG links. **Show in the table** goes to its row, opening its branch of the tree. Close the panel with ✕ or `Esc`.
+* **One selection everywhere:** the highlighted box, the selected row of the table and the panel always agree. The target button of a row only highlights the box (and closes a panel that was open for another element); only a click on a box opens the panel.
+
+### Display Focus Order
+
+The **Display Focus Order** tab lists every tab stop in order. In a report made with `-s --boxes`, the numbered stops are drawn over the screenshot as soon as the tab opens, as in the extension, and a flagged stop (focusable but `aria-hidden`) is red. Click a number to go to that element's row. **Show focus path** adds the line that joins the stops, in order. A stop that is outside the screenshot is not hidden: an arrow with its number sits on the edge it is beyond (`↓ 11–12` for two stops below), and with the path on, the line to it is dashed.
+
+![The Display Focus Order tab: numbered tab stops over the screenshot, joined by the focus path](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-focus-order.png)
+
+### Resolved Findings
+
+An element that is gone from the page has no box on the current screenshot, so the **Resolved** tab looks at the step before, where it was last on the page. Each row has a history button that goes to that step, on the right tab and row, with the element highlighted on that step's screenshot. A bar at the top says where you are and has a **Back to step N** button. The expanded row shows a picture of where the element was.
+
+![A resolved element shown in the last step where it was on the page, with the bar to go back](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-resolved.png)
+
+### Theme and Keyboard
+
+The viewer has a dark theme: the **Theme** button cycles Auto (follows your system), Light and Dark, and remembers the choice.
 
 ![WICK-AG-Lens report viewer with an audit report loaded, dark theme](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded-dark.png)
 
-> Any file containing an `audit_trail` array is accepted.
+| Key | What it does |
+| :--- | :--- |
+| `↑` / `↓` | Previous / next step |
+| `Esc` | Clears the highlighted element and closes the info panel |
+| `←` / `→` on the timeline bar | Resizes the timeline column (`Shift` for bigger steps, `Home` to reset) |
 
 ---
 
