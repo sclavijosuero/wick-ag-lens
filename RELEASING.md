@@ -2,11 +2,11 @@
 
 How to publish a version of the **npm package** (`wick-ag-lens`) and the **Chrome extension**. Written for the maintainer. Nothing in the repository publishes anything by itself: the scripts below only build and check. Every upload, `npm publish`, tag and push is a manual step you run on purpose.
 
-Current version: **3.1.0** (root `package.json`, `cli/package.json` and `extension/manifest.json` must always match).
+Current version: **4.0.0** (root `package.json`, `cli/package.json` and `extension/manifest.json` must always match).
 
-## Where things stand (preparing 3.1.0)
-- **npm:** `wick-ag-lens` 3.0.0 is already published (it is the `latest` tag on the registry), so 3.1.0 is an **update**: it only needs a higher version number.
-- **Chrome Web Store:** 3.0.0 is live. **3.1.0 is submitted with this release**: `core/` changed (two new audits, Blank Alt Text and Suspicious Empty Alt, 57 audits in total, plus updated info text), so the extension changed and section 3 applies. The manifest version is 3.1.0, the same as the npm package.
+## Where things stand (preparing 4.0.0)
+- **npm:** `wick-ag-lens` 3.1.0 is already published (it is the `latest` tag on the registry), so 4.0.0 is an **update**: it only needs a higher version number. It is a major version because the JSON report layout and the MCP default replies changed (see the v4.0.0 changelog entry).
+- **Chrome Web Store:** 3.1.0 is the version submitted to the store (two new audits). **4.0.0 does not change the extension**: `core/` and the extension's behaviour are the same, and only the version strings in `extension/` differ, so section 3 is skipped for this release. The manifest in the repo says 4.0.0 because `release:check` requires all versions to match. If the 3.1.0 submission is not done yet, upload the `dist/wick-ag-lens-extension-3.1.0.zip` that was already built (do not rebuild it: a rebuild now writes 4.0.0 into the manifest).
 - `cli/.npmrc` points at the public registry (`https://registry.npmjs.org`).
 
 ## 1. Prepare (about 10 minutes)
@@ -26,7 +26,7 @@ Current version: **3.1.0** (root `package.json`, `cli/package.json` and `extensi
 ```bash
 cd cli
 npm whoami                 # confirm you are logged in as the account that should own the package
-npm pack --dry-run         # last look at what will be uploaded (3.1.0: 59 files, about 472 KB packed; the sample shop photos are most of that)
+npm pack --dry-run         # last look at what will be uploaded (4.0.0: 60 files, about 479 KB packed; the sample shop photos are most of that)
 npm publish --access public --dry-run   # rehearsal, publishes nothing
 npm publish --access public            # THE REAL PUBLISH. Irreversible for this version number.
 ```
@@ -51,7 +51,7 @@ Check the npm page renders the README and shows the license.
 ```bash
 git diff vLIVE_STORE_VERSION -- extension core
 ```
-Ignore differences that are only the version string. If nothing else shows, skip this section. **3.1.0: not skipped** (`core/a11y-config.js` and `core/docs-content.js` changed: two new audits).
+Ignore differences that are only the version string. If nothing else shows, skip this section. **3.1.0: not skipped** (`core/a11y-config.js` and `core/docs-content.js` changed: two new audits). **4.0.0: skipped** (only the version strings changed in `extension/`).
 
 When you do submit: follow [`store/chrome-web-store-listing.md`](store/chrome-web-store-listing.md): it has the text, permission justifications, graphics and steps. The upload is `dist/wick-ag-lens-extension-3.1.0.zip`. Order matters: **push `PRIVACY.md` to `main` first**, because the dashboard needs its public URL.
 
@@ -59,10 +59,10 @@ Because both go out under the same version, a sensible order is: npm first (it i
 
 ## 4. Tag and announce (after npm is live, and the store too if you submitted it)
 ```bash
-git tag -a v3.1.0 -m "v3.1.0: The Self-Healing Update"
-git push origin v3.1.0
+git tag -a v4.0.0 -m "v4.0.0: Smaller Reports and Replies"
+git push origin v4.0.0
 ```
-Then create the GitHub release for the tag (`gh release create v3.1.0 --notes-file ...`, or in the web page) using the v3.1.0 entry of the README changelog, and, only if you submitted the extension in this release, attach `dist/wick-ag-lens-extension-<version>.zip` if you want a downloadable copy.
+Then create the GitHub release for the tag (`gh release create v4.0.0 --notes-file ...`, or in the web page) using the v4.0.0 entry of the README changelog, and, only if you submitted the extension in this release, attach `dist/wick-ag-lens-extension-<version>.zip` if you want a downloadable copy.
 
 ## 5. After publishing
 - Install the package fresh and run one audit (step 2 above).

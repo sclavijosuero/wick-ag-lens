@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Settle demo: when is the page ready to be audited?</title>
+  <style>
+    body { font: 14px sans-serif; margin: 16px; color: #111; }
+    img { width: 24px; height: 24px; margin: 4px; background: #ccc; }
+  </style>
+</head>
+<body>
+  <!--
+    FIXTURE for the settle detector (cli/scanner.js, waitForSettle). Every image added below has no alt text, so each one is a
+    "Missing Alt Text" finding that says WHEN the audit ran. Nothing is random.
+
+      #nothing   changes nothing: the step is audited as soon as the page is quiet (about 1.25 s), not after a fixed 2.5 s
+      #fetch     asks the server for /delay/1800, and adds #from-fetch when the answer arrives (1.8 s, with no DOM change before):
+                 only a scanner that waits for the request in flight audits it
+      #staged    adds #s1 now, #s2 after 0.9 s and #s3 after 1.8 s: every gap is shorter than the quiet window, so the window
+                 keeps restarting and the audit sees all three
+      #forever   changes an attribute every 100 ms for ever (a clock, a carousel): the wait ends at its cap, and the audit still runs
+  -->
+  <h1>Settle demo</h1>
+  <button id="nothing" type="button">Do nothing</button>
+  <button id="fetch" type="button">Load from the server</button>
+  <button id="staged" type="button">Add in stages</button>
+  <button id="forever" type="button">Start a clock</button>
+  <div id="host"></div>
+
+  <script>
+    const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    const add = (id) => { const i = document.createElement('img'); i.id = id; i.src = GIF; document.getElementById('host').appendChild(i); };
+
+    document.getElementById('fetch').addEventListener('click', () => {
+      fetch('/delay/1800').then(() => add('from-fetch'));
+    });
+    document.getElementById('staged').addEventListener('click', () => {
+      add('s1');
+      setTimeout(() => add('s2'), 900);
+      setTimeout(() => add('s3'), 1800);
+    });
+    document.getElementById('forever').addEventListener('click', () => {
+      let n = 0;
+      setInterval(() => document.getElementById('host').setAttribute('data-state', String(n++)), 100);
+    });
+  </script>
+</body>
+</html>

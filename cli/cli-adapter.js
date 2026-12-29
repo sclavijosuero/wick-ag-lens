@@ -149,8 +149,22 @@ window.A11yCliAdapter = {
         return links;
     },
 
-    run: function(requestedAudits = [], framePrefix = "", frameDepth = 0, wcagVersions = [], wcagLevels = []) {
+    // boxOffset: null = do not measure boxes. { dx, dy } = measure the box of every element an audit returns, in CSS pixels
+    // relative to the TOP page's viewport (dx, dy: where this frame's content starts in the top page; 0, 0 for the top document).
+    // The box is [x, y, width, height], rounded. A zero-size element keeps its x and y: that is a finding in itself.
+    run: function(requestedAudits = [], framePrefix = "", frameDepth = 0, wcagVersions = [], wcagLevels = [], boxOffset = null) {
         const results = [];
+        const wantBoxes = Boolean(boxOffset && typeof boxOffset === 'object');
+        const boxCache = new Map();   // an element returned by several audits is measured once
+        const boxOf = (el) => {
+            let box = boxCache.get(el);
+            if (!box) {
+                const r = el.getBoundingClientRect();
+                box = [Math.round(r.left + (boxOffset.dx || 0)), Math.round(r.top + (boxOffset.dy || 0)), Math.round(r.width), Math.round(r.height)];
+                boxCache.set(el, box);
+            }
+            return box;
+        };
         const config = window.A11Y_CONFIG;
         if (!config || !window.A11yUtils) return results;
 
@@ -203,7 +217,6 @@ window.A11yCliAdapter = {
                 },
                 elements: []
             };
-
             let elements = window.A11yUtils.querySelectorAllDeep(feature.selector).filter(window.A11yUtils.isElementVisible);
             
             if (feature.preprocessElements) {
@@ -233,12 +246,14 @@ window.A11yCliAdapter = {
                         }
                     }
 
-                    auditObj.elements.push({
+                    const found = {
                         selector: selector,
                         htmlSnippet: htmlSnippet,
                         issueText: text,
                         legend: humanLegend
-                    });
+                    };
+                    if (wantBoxes) found.box = boxOf(el);   // 4 numbers: the scanner moves it out of the finding (see generateStepData)
+                    auditObj.elements.push(found);
                 };
 
                 if (feature.customHighlight) {

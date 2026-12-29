@@ -1,6 +1,10 @@
 const { execFile } = require('child_process');
 const { test } = require('@playwright/test');
+const path = require('path');
 const { cliEntry, pkgDir } = require('./paths');
+// A report is in format 2 (element_table, see cli/report-format.cjs). Tests that check what was found read it through expand(),
+// which gives the old layout back (selector, htmlSnippet, issueText, legend on each element). `raw` is what the CLI printed.
+const { expand } = require(path.join(pkgDir, 'report-format.cjs'));
 
 // The CLI prints the JSON report on stdout (progress lines go to stderr). Files saved by 3.0.0 have "[Audit] ..."
 // lines in front of the JSON, so this still reads from the first line that is exactly "{".
@@ -35,7 +39,8 @@ function runCli(args, { timeout = 80_000 } = {}) {
 async function audit(url, extraArgs = []) {
   const res = await runCli(['audit', url, ...extraArgs]);
   if (res.code !== 0) throw new Error(`CLI exited ${res.code}\n${res.stderr}\n${res.stdout}`);
-  return { ...res, report: extractJson(res.stdout) };
+  const raw = extractJson(res.stdout);
+  return { ...res, raw, report: expand(raw) };
 }
 
 // Flatten an audit step's findings into [{auditId, severity, elements, ...}]

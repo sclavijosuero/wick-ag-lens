@@ -1,0 +1,110 @@
+{
+  "measured": "2026-12-21T00:31:15.115Z",
+  "node": "v26.13.0",
+  "platform": "win32 x64",
+  "cpus": 14,
+  "audits": "!i-focus-order",
+  "runs": 3,
+  "journeys": {
+    "stress (about 1,500 elements, then 2,400)": {
+      "steps": [
+        {
+          "action": "navigate",
+          "selector": "Initial Page Load"
+        },
+        {
+          "action": "click",
+          "selector": "#load-more"
+        },
+        {
+          "action": "wait",
+          "selector": "300"
+        },
+        {
+          "action": "click",
+          "selector": "#load-more"
+        }
+      ],
+      "modes": {
+        "noImages": {
+          "stepMedianMs": [
+            374,
+            548,
+            540,
+            772
+          ],
+          "totalAuditMedianMs": 2268,
+          "wallMedianMs": 13111,
+          "everyRun": [
+            {
+              "wallMs": 13198,
+              "stepMs": [
+                386,
+                548,
+                585,
+                782
+              ]
+            },
+            {
+              "wallMs": 13055,
+              "stepMs": [
+                374,
+                523,
+                540,
+                737
+              ]
+            },
+            {
+              "wallMs": 13111,
+              "stepMs": [
+                371,
+                585,
+                540,
+                772
+              ]
+            }
+          ]
+        },
+        "withImages": {
+          "stepMedianMs": [
+            349,
+            589,
+            561,
+            755
+          ],
+          "totalAuditMedianMs": 2257,
+          "wallMedianMs": 13307,
+          "everyRun": [
+            {
+              "wallMs": 13208,
+              "stepMs": [
+                349,
+                593,
+                491,
+                723
+              ]
+            },
+            {
+              "wallMs": 13307,
+              "stepMs": [
+                333,
+                584,
+                585,
+                755
+              ]
+            },
+            {
+              "wallMs": 13347,
+              "stepMs": [
+                365,
+                589,
+                561,
+                788
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -42,6 +42,64 @@ test.describe('audit catalog', () => {
     expect(lookup.stderr).toContain('Unknown audit id');
   });
 
+  test('CLI: audits --id accepts globs and ! exclusions (the same selection syntax as audit --audits)', { tag: '@cli' }, () => {
+    const ids = (...sel) => {
+      const run = cli('audits', '--id', sel.join(','), '--json');
+      return { status: run.status, list: run.status === 0 ? JSON.parse(run.stdout).map((a) => a.id) : [], stderr: run.stderr };
+    };
+    const all = JSON.parse(cli('audits', '--json').stdout).map((a) => a.id);
+
+    const violations = ids('v-*');
+    expect(violations.list.length).toBeGreaterThan(0);
+    expect(violations.list.every((id) => id.startsWith('v-'))).toBe(true);
+    expect(violations.list).toEqual(all.filter((id) => id.startsWith('v-')));
+
+    // a list that starts with "!" means "everything except"; "*,!x" is the same thing
+    const noFocus = ids('!i-focus-order');
+    expect(noFocus.list).toEqual(all.filter((id) => id !== 'i-focus-order'));
+    expect(ids('*', '!i-focus-order').list).toEqual(noFocus.list);
+
+    // globs and exact ids combine; an exclusion removes from what was selected so far
+    expect(ids('v-*', 'i-focus-order').list).toEqual(all.filter((id) => id.startsWith('v-') || id === 'i-focus-order'));
+    expect(ids('v-*-link*', '!v-generic-link').list).toEqual(['v-empty-links', 'v-suspicious-links']);
+    expect(ids('v-doc-title', 'v-empty-links').list).toEqual(['v-doc-title', 'v-empty-links']);
+
+    // typos fail loudly: a pattern matching nothing, a selection that ends up empty, an unknown exact id
+    const none = ids('x-*');
+    expect(none.status).not.toBe(0);
+    expect(none.stderr).toContain('No audit matches: x-*');
+    const empty = ids('v-*', '!v-*');
+    expect(empty.status).not.toBe(0);
+    expect(empty.stderr).toContain('leaves no audit to run');
+    expect(ids('!v-doc-titel').stderr).toContain('Unknown audit id');
+
+    // audit --audits rejects the same typos before any browser starts
+    const audit = cli('audit', 'http://127.0.0.1:1/', '--audits', 'x-*');
+    expect(audit.status).not.toBe(0);
+    expect(audit.stderr).toContain('No audit matches: x-*');
+    expect(audit.stdout).not.toContain('[Audit]');
+  });
+
+  test('MCP: list_audits and requestedAudits accept globs and ! exclusions', { tag: '@mcp' }, async () => {
+    const client = await connectMcp();
+    try {
+      const violations = await callTool(client, 'list_audits', { ids: ['v-*'] });
+      expect(violations.isError).toBe(false);
+      expect(violations.json.audits.every((a) => a.id.startsWith('v-'))).toBe(true);
+
+      const all = await callTool(client, 'list_audits', {});
+      const noFocus = await callTool(client, 'list_audits', { ids: ['*', '!i-focus-order'] });
+      expect(noFocus.json.count).toBe(all.json.count - 1);
+      expect(noFocus.json.audits.map((a) => a.id)).not.toContain('i-focus-order');
+
+      const bad = await callTool(client, 'audit_baseline', { url: 'http://127.0.0.1:1/', requestedAudits: ['x-*'] });
+      expect(bad.isError).toBe(true);
+      expect(bad.text).toContain('No audit matches');
+    } finally {
+      await client.close();
+    }
+  });
+
   test('MCP: list_audits returns the catalog, filters by ids, adds details, and rejects unknown ids', { tag: '@mcp' }, async () => {
     const client = await connectMcp();
     try {

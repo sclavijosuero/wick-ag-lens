@@ -5,7 +5,8 @@
 // A summary never drops what has to be fixed: for every new finding it lists the audit id, the severity, the
 // element count and every selector. The snippets, the issue texts and the fix are in formatAuditDetails().
 
-const { TAB_NAMES, plain } = require('./audit-catalog.cjs');
+const { TAB_NAMES, plain, resolveAuditSelection } = require('./audit-catalog.cjs');
+const { expandReport, expandStep } = require('./report-format.cjs');
 
 const VIOLATIONS = TAB_NAMES['tab-violations'];
 const SEVERITY_ORDER = ['Critical', 'Serious', 'Moderate', 'Minor', 'Manual', 'Informative'];
@@ -13,6 +14,8 @@ const HEALTH_KEYS = SEVERITY_ORDER;
 
 // A report file as saved by `audit > file` or `audit --output file`. Files written by 3.0.0 start with
 // "[Audit] ..." progress lines, so the JSON is read from the first line that is exactly "{".
+// Every function below works on the old layout (selector, htmlSnippet, issueText, legend on each element): a report in
+// format 2 (element_table, see report-format.cjs) is expanded first, and an older one is used as it is.
 function parseReport(text) {
   let s = String(text).replace(/^﻿/, '');
   if (!/^\s*\{/.test(s)) {
@@ -22,7 +25,7 @@ function parseReport(text) {
   }
   const report = JSON.parse(s);
   if (!Array.isArray(report.audit_trail)) throw new Error('Not a WICK-AG-Lens report: no "audit_trail" array.');
-  return report;
+  return expandReport(report);
 }
 
 // Every finding of one side (new_findings / resolved_findings) of a step as a flat list
@@ -54,6 +57,7 @@ function interactionText(i = {}) {
 
 // One step: what was done, the page state, and every new finding with all its selectors
 function formatStep(step, opts = {}) {
+  step = expandStep(step);   // a single step in format 2 carries its own element_table; an older one is unchanged
   const lines = [];
   lines.push(`Step ${step.step}: ${interactionText(step.interaction)}  ${step.url || ''}`.trimEnd());
   lines.push(`  Page now: ${health(step.health_scores)}`);
@@ -73,6 +77,7 @@ function formatStep(step, opts = {}) {
 
 // The whole report. opts: { informative, step }
 function formatSummary(report, opts = {}) {
+  report = expandReport(report);
   const steps = (report.audit_trail || []).filter((s) => opts.step === undefined || s.step === Number(opts.step));
   const lines = [];
   lines.push(`WICK-AG-Lens report: ${(report.audit_trail || []).length} step(s)${report.timestamp ? `, ${report.timestamp}` : ''}`);
@@ -87,8 +92,10 @@ function formatSummary(report, opts = {}) {
   return lines.join('\n');
 }
 
-// Everything about one audit: every element in every step, and how to fix it
+// Everything about one audit: every element in every step, and how to fix it.
+// opts: { step, skipEmpty } (skipEmpty: return '' instead of "no findings", used when a pattern selected the audits)
 function formatAuditDetails(report, auditId, opts = {}) {
+  report = expandReport(report);
   const lines = [];
   const dict = (report.audit_dictionary || {})[auditId];
   let found = 0;
@@ -107,6 +114,7 @@ function formatAuditDetails(report, auditId, opts = {}) {
       }
     }
   }
+  if (!found && opts.skipEmpty) return '';   // a pattern selected many audits: leave out the ones with nothing to show
   if (!found) lines.push(`${auditId}: no findings in this report${opts.step !== undefined ? ` at step ${opts.step}` : ''}.`);
   if (dict?.info) {
     const i = dict.info;
@@ -122,8 +130,20 @@ function formatAuditDetails(report, auditId, opts = {}) {
   return lines.join('\n');
 }
 
+// The details of several audits, as the CLI `summary --audit` and the MCP get_audit_trail auditId print them.
+// `entries` are exact ids, globs and "!" exclusions (see resolveAuditSelection in audit-catalog.cjs). When a pattern was
+// used, audits without findings are left out (a glob like v-* would otherwise print dozens of "no findings" blocks).
+function formatAuditSelection(report, entries, opts = {}) {
+  const ids = resolveAuditSelection(entries);
+  const byPattern = (entries || []).some((e) => /[*?!]/.test(e));
+  const blocks = ids.map((id) => formatAuditDetails(report, id, { ...opts, skipEmpty: byPattern })).filter(Boolean);
+  if (!blocks.length) return `No findings for ${(entries || []).join(',')} in this report${opts.step !== undefined ? ` at step ${opts.step}` : ''}.`;
+  return blocks.join('\n\n' + '-'.repeat(60) + '\n\n');
+}
+
 // A compact JSON form of the summary (for --json and scripts)
 function summaryJson(report, opts = {}) {
+  report = expandReport(report);
   const pick = (f) => ({ auditId: f.auditId, severity: f.severity, count: f.count, selectors: f.elements.map((e) => e.selector) });
   return {
     steps: (report.audit_trail || []).length,
@@ -139,4 +159,4 @@ function summaryJson(report, opts = {}) {
   };
 }
 
-module.exports = { parseReport, findingsOf, formatStep, formatSummary, formatAuditDetails, summaryJson };
+module.exports = { parseReport, findingsOf, formatStep, formatSummary, formatAuditDetails, formatAuditSelection, summaryJson };

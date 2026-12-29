@@ -1,6 +1,6 @@
 {
   "name": "wick-ag-lens",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "WICK-AG-Lens CLI, MCP Server, Audit/Self-Heal Skills & agent-browser Support",
   "type": "module",
   "author": "Sebastian Clavijo Suero",
@@ -43,6 +43,7 @@
     "scanner.js",
     "audit-catalog.cjs",
     "report-summary.cjs",
+    "report-format.cjs",
     "cli-adapter.js",
     "core/",
     "skills/",

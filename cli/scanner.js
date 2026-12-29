@@ -3,17 +3,52 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import catalog from './audit-catalog.cjs';
+import reportFormat from './report-format.cjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// JPEG quality of the screenshots when none is given (-q / screenshotQuality). 50 keeps text readable at about a third less size than 70.
+export const DEFAULT_SCREENSHOT_QUALITY = 50;
+
+// How the scanner decides the page is ready to be audited (after a step, and after the page load).
+//   The page is SETTLED when, for SETTLE_QUIET_MS in a row, (a) no relevant DOM change happened in any frame and (b) no network
+//   request was in flight. The wait never exceeds a cap, so a page that never goes quiet (a ticking clock, a carousel) is audited
+//   anyway, exactly as before: STEP_SETTLE_CAP_MS after a step, PAGE_SETTLE_CAP_MS after the page load. If requests are still in
+//   flight at the cap, the wait goes on until they finish, up to the hard maximum.
+export const SETTLE_QUIET_MS = 1250;
+const STEP_SETTLE_CAP_MS = 2500;
+const STEP_SETTLE_HARD_MAX_MS = 8000;
+const PAGE_SETTLE_CAP_MS = 10000;
+const PAGE_SETTLE_HARD_MAX_MS = 15000;
+const SETTLE_POLL_MS = 50;
+// Requests that count as "the page is still loading". Streams and sockets stay open on purpose and would block the wait for ever.
+const SETTLE_REQUEST_TYPES = new Set(['document', 'stylesheet', 'image', 'font', 'script', 'xhr', 'fetch', 'other']);
+
+// Runs in every document and frame (context.addInitScript): remembers when the DOM last changed. The observed changes are the
+// ones the Chrome extension's observer watches (extension/content/content.js), so a page counts as "changing" in both.
+const SETTLE_OBSERVER_SCRIPT = `(() => {
+  if (window.__wickSettle) return;
+  let last = performance.now();
+  new MutationObserver(() => { last = performance.now(); }).observe(document, {
+    childList: true, subtree: true, attributes: true,
+    attributeFilter: ['class', 'style', 'hidden', 'disabled', 'inert', 'aria-hidden', 'aria-expanded', 'open', 'data-state']
+  });
+  Object.defineProperty(window, '__wickSettle', { value: { quietMs: () => performance.now() - last } });
+})();`;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class WICKScanner {
     constructor() {
         this.browser = null;
         this.context = null;
         this.page = null;
-        this.auditTrail = [];
+        this.auditTrail = [];   // the steps as the audit builds them (the old layout: selector, htmlSnippet, issueText, legend on every element)
+        this.elementTable = new reportFormat.ElementTable();   // gives every distinct element one id for the whole session (see report-format.cjs)
         this.lastSnapshot = [];
+        this.inflight = new Set();          // requests that count for the settle wait (see SETTLE_REQUEST_TYPES)
+        this.lastNetworkAt = Date.now();    // when a counted request last started or finished
         this.stepCounter = 0;
         this.auditDictionary = {};
         this.topLevelMetadata = {
@@ -38,7 +73,41 @@ export class WICKScanner {
         
         this.context = await this.browser.newContext(contextOpts);
         await this.context.addInitScript("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})");
+        await this.context.addInitScript(SETTLE_OBSERVER_SCRIPT);
         this.page = await this.context.newPage();
+        const counted = (r) => SETTLE_REQUEST_TYPES.has(r.resourceType());
+        const finished = (r) => { if (this.inflight.delete(r)) this.lastNetworkAt = Date.now(); };
+        this.page.on('request', (r) => { if (counted(r)) { this.inflight.add(r); this.lastNetworkAt = Date.now(); } });
+        this.page.on('requestfinished', finished);
+        this.page.on('requestfailed', finished);
+    }
+
+    // The shortest time any frame has been free of relevant DOM changes. A frame that cannot be asked (it is navigating) counts as
+    // changing; a child frame that cannot be asked at all (for example it was just removed) is ignored.
+    async domQuietMs() {
+        const frames = this.page.frames();
+        const quiet = await Promise.all(frames.map((frame, i) =>
+            frame.evaluate(() => (window.__wickSettle ? window.__wickSettle.quietMs() : Infinity))
+                .catch(() => (i === 0 ? 0 : Infinity))));
+        return Math.min(...quiet);
+    }
+
+    // Waits until the page is settled (see SETTLE_QUIET_MS) or the cap is reached. Counted from the moment it is called, which is
+    // right after the action: the time the action itself took is not part of the quiet window.
+    async waitForSettle({ capMs = STEP_SETTLE_CAP_MS, hardMaxMs = STEP_SETTLE_HARD_MAX_MS } = {}) {
+        const start = Date.now();
+        for (;;) {
+            const now = Date.now();
+            const elapsed = now - start;
+            const pending = this.inflight.size;
+            const quiet = Math.min(elapsed, pending ? 0 : now - this.lastNetworkAt, await this.domQuietMs());
+            if (quiet >= SETTLE_QUIET_MS) return { settled: true, waitedMs: elapsed };
+            if (elapsed >= hardMaxMs || (elapsed >= capMs && !pending)) {
+                console.error(`[Audit] The page was still changing after ${(elapsed / 1000).toFixed(1)}s${pending ? ' (requests in flight)' : ''}; auditing it as it is.`);
+                return { settled: false, waitedMs: elapsed };
+            }
+            await sleep(SETTLE_POLL_MS);
+        }
     }
 
     async navigateSafely(url, timeout = 45000) {
@@ -168,10 +237,13 @@ export class WICKScanner {
                 const prefix = i === 0 ? "" : null;
                 const depth = i === 0 ? 0 : null;
                 
-                const frameResults = await frame.evaluate(async ([audits, pref, dep, versions, levels]) => {
+                // Boxes (--boxes): where this frame's content starts in the top page's viewport, so every box is in the same coordinates
+                const boxOffset = filters.includeBoxes ? (i === 0 ? { dx: 0, dy: 0 } : await this.frameOffset(frame)) : null;
+
+                const frameResults = await frame.evaluate(async ([audits, pref, dep, versions, levels, boxes]) => {
                     await new Promise((r) => setTimeout(r, 0));   // let the parent's postMessage arrive first
-                    return window.A11yCliAdapter ? window.A11yCliAdapter.run(audits, pref, dep, versions, levels) : [];
-                }, [requestedAudits, prefix, depth, wcagVersions, wcagLevels]);
+                    return window.A11yCliAdapter ? window.A11yCliAdapter.run(audits, pref, dep, versions, levels, boxes) : [];
+                }, [requestedAudits, prefix, depth, wcagVersions, wcagLevels, boxOffset]);
                 
                 for (const audit of frameResults) {
                     if (!mergedAudits.has(audit.auditId)) {
@@ -185,6 +257,23 @@ export class WICKScanner {
             }
         }
         return Array.from(mergedAudits.values());
+    }
+
+    // Where a child frame's content starts in the top page's viewport (CSS px), or null when it cannot be known (the frame has no
+    // box: it is hidden). Playwright's boundingBox() is relative to the main frame's viewport, so nested frames add up correctly.
+    async frameOffset(frame) {
+        try {
+            const holder = await frame.frameElement();
+            const box = await holder.boundingBox();
+            if (!box) return null;
+            const inset = await holder.evaluate((el) => {   // the frame's border and padding sit between its outer box and its content
+                const cs = getComputedStyle(el);
+                return [el.clientLeft + (parseFloat(cs.paddingLeft) || 0), el.clientTop + (parseFloat(cs.paddingTop) || 0)];
+            });
+            return { dx: box.x + inset[0], dy: box.y + inset[1] };
+        } catch (e) {
+            return null;
+        }
     }
 
     buildHierarchy(unifiedSnapshot, countKey) {
@@ -224,10 +313,28 @@ export class WICKScanner {
         return scores;
     }
 
-    async generateStepData(interactionObj, filters, includeScreenshot, screenshotQuality = 70) {
+    async generateStepData(interactionObj, filters, includeScreenshot, screenshotQuality = DEFAULT_SCREENSHOT_QUALITY) {
         const startTime = performance.now();
-        const currentSnapshot = await this.extractAllFrames(filters);
+        // Boxes are only measured when the screenshot is taken too: they are drawn over it (see "element_boxes" below)
+        const boxesOn = Boolean(filters.includeBoxes && includeScreenshot);
+        const currentSnapshot = await this.extractAllFrames({ ...filters, includeBoxes: boxesOn });
         const executionTimeMs = Math.round(performance.now() - startTime);
+
+        // One box per element of this step, whichever audits returned it (the audits keep reporting what is on the page now,
+        // so this covers the findings that persist from earlier steps too). Taken out of the audits: they only carry findings.
+        let elementBoxes;
+        if (boxesOn) {
+            const seen = new Map();
+            for (const audit of currentSnapshot) {
+                for (const el of audit.elements) {
+                    if (!el.box) continue;
+                    const key = `${el.selector}\u0000${el.htmlSnippet}`;
+                    if (!seen.has(key)) seen.set(key, { selector: el.selector, htmlSnippet: el.htmlSnippet, box: el.box });
+                    delete el.box;   // the findings carry no box: it is kept once per element, below
+                }
+            }
+            elementBoxes = [...seen.values()];
+        }
 
         let focusOrderState = null;
         const currentStandardSnapshot = [];
@@ -255,9 +362,11 @@ export class WICKScanner {
 
         let screenshotBase64 = null;
         if (includeScreenshot) {
-            const parsedQuality = Number.isFinite(Number(screenshotQuality)) ? Number(screenshotQuality) : 70;
+            const parsedQuality = Number.isFinite(Number(screenshotQuality)) ? Number(screenshotQuality) : DEFAULT_SCREENSHOT_QUALITY;
             const quality = Math.min(100, Math.max(1, Math.round(parsedQuality)));
-            const buffer = await this.page.screenshot({ type: 'jpeg', quality });
+            // animations: 'disabled' makes two shots of an unchanged page byte-identical (a spinner or a carousel would differ by a few pixels
+            // each time), so the report can store that image once (see screenshot_table in report-format.cjs)
+            const buffer = await this.page.screenshot({ type: 'jpeg', quality, animations: 'disabled' });
             screenshotBase64 = buffer.toString('base64');
         }
 
@@ -325,6 +434,8 @@ export class WICKScanner {
             execution_time_ms: executionTimeMs,
             screenshot_base64: screenshotBase64 || undefined,   // only present when -s / includeScreenshot is on (omitted otherwise, to keep the JSON small)
             health_scores: healthScores,
+            viewport: boxesOn ? this.page.viewportSize() || undefined : undefined,   // the size the boxes are measured in (the screenshot is this size)
+            element_boxes: elementBoxes,   // [{ selector, htmlSnippet, box: [x, y, width, height] }], only with boxes (see report-format.cjs)
             page_state_maps: Object.keys(pageStateMaps).length > 0 ? pageStateMaps : undefined,
             new_findings: this.buildHierarchy(diffedNew, 'totalElemsNew'),
             resolved_findings: this.buildHierarchy(diffedResolved, 'totalElemsResolved')
@@ -336,7 +447,7 @@ export class WICKScanner {
         return logEntry;
     }
 
-    async runBaseline(url, filters = {}, includeScreenshot = false, timingOpts = {}, screenshotQuality = 70) {
+    async runBaseline(url, filters = {}, includeScreenshot = false, timingOpts = {}, screenshotQuality = DEFAULT_SCREENSHOT_QUALITY) {
         if (this.page.url() !== url) {
             await this.navigateSafely(url);
         }
@@ -368,7 +479,8 @@ export class WICKScanner {
             });
         });
         
-        await this.page.waitForTimeout(1500);
+        // instead of a fixed pause: until the page (lazy content the scroll triggered included) is quiet, with a long cap for slow pages
+        await this.waitForSettle({ capMs: PAGE_SETTLE_CAP_MS, hardMaxMs: PAGE_SETTLE_HARD_MAX_MS });
         await this.page.evaluate(() => window.scrollTo(0, 0));
 
         return await this.generateStepData(
@@ -379,19 +491,12 @@ export class WICKScanner {
         );
     }
 
-    async interactAndAudit(step, filters = {}, includeScreenshot = false, screenshotQuality = 70) {
+    async interactAndAudit(step, filters = {}, includeScreenshot = false, screenshotQuality = DEFAULT_SCREENSHOT_QUALITY) {
         if (!this.page) throw new Error("Browser not initialized.");
-
-        const waitForAuditComplete = this.page.evaluate(() => {
-            return new Promise(resolve => {
-                document.addEventListener('wick-audit-complete', resolve, { once: true });
-                setTimeout(resolve, 2500); 
-            });
-        }).catch(() => {});
 
         await this.executeStep(step);
         await this.page.waitForLoadState('domcontentloaded').catch(() => {});
-        await waitForAuditComplete;
+        await this.waitForSettle();   // quiet DOM and no requests in flight for SETTLE_QUIET_MS, at most the step cap
 
         const interactionObj = {
             action: step.action,
@@ -409,12 +514,18 @@ export class WICKScanner {
         );
     }
 
+    // The report in format 2: one element_table, and findings that point to it (see report-format.cjs)
     getAuditTrail() {
-        return {
+        return reportFormat.encodeReport({
             ...this.topLevelMetadata,
             audit_trail: this.auditTrail,
             audit_dictionary: this.auditDictionary
-        };
+        }, this.elementTable);
+    }
+
+    // One step on its own in format 2, with the element_table entries it needs (the same ids as getAuditTrail uses)
+    encodeStep(step) {
+        return reportFormat.encodeStep(step, this.elementTable);
     }
 
     async close() {

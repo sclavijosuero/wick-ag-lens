@@ -11,6 +11,9 @@
 /playwright-report/
 /dist/
 
+# Scratch folder for local outputs and experiments (reports, healed copies...)
+/temp/
+
 # Raw outputs of guided benchmark runs (kept locally, about 420 KB each)
 /tests/benchmark/guided-runs/*/wick-output.json
 

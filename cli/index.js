@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { WICKScanner } from './scanner.js';
+import { WICKScanner, DEFAULT_SCREENSHOT_QUALITY } from './scanner.js';
 import catalog from './audit-catalog.cjs';
 import summary from './report-summary.cjs';
 import fs from 'fs';
@@ -27,17 +27,18 @@ const parseStep = (raw) => {
 program
   .name('wick-ag-lens')
   .description('Headless CLI for WICK-AG-Lens with Hierarchical Action-State Timeline')
-  .version('3.1.0');
+  .version('4.0.0');
 
 program.command('audit <url>')
   .description('Run an accessibility baseline audit against a URL')
-  .option('--audits <list>', 'Comma-separated list of specific audit IDs to run (e.g., v-doc-title,v-empty-links). Defaults to all audits (violations and informative/structure).')
+  .option('--audits <list>', 'Comma-separated audit IDs, globs and exclusions (e.g., v-doc-title,v-empty-links | "v-*" | "*,!i-focus-order"). Defaults to all audits (violations and informative/structure).')
   .option('--wcag-version <versions>', 'Comma-separated list to strictly filter executed audits by WCAG version (e.g., 2.0,2.1,2.2). Defaults to all.')
   .option('--wcag-level <levels>', 'Comma-separated list to strictly filter executed audits by WCAG conformance level (e.g., A,AA,AAA). Defaults to all.')
   .option('-w, --width <pixels>', 'Sets the viewport width to test responsive layouts (defaults to 1280)', parseInt)
   .option('-H, --height <pixels>', 'Sets the viewport height to test responsive layouts (defaults to 800)', parseInt)
   .option('-s, --screenshot', 'Includes a Base64 JPEG screenshot of the rendered page inside the final JSON output')
-  .option('-q, --screenshot-quality <quality>', 'JPEG quality setting from 1 to 100 when -s is enabled (defaults to 70)', parseInt)
+  .option('--boxes', 'With -s: also record where every element the audits return is on the screenshot (x, y, width, height), so the report viewer can highlight it')
+  .option('-q, --screenshot-quality <quality>', 'JPEG quality setting from 1 to 100 when -s is enabled (defaults to ' + DEFAULT_SCREENSHOT_QUALITY + ')', parseInt)
   .option('--wait-ms <milliseconds>', 'Explicit pause duration in milliseconds after networkidle to let client-side routers or slow animations settle', parseInt)
   .option('--wait-for-selector <selector>', 'Halts audit execution until a specific CSS selector mounts in the DOM')
   .option('--step <step>', 'Repeatable post-baseline interaction step (e.g., "click::#btn", "fill::#q::text"). Can be repeated', collectSteps, [])
@@ -51,10 +52,13 @@ program.command('audit <url>')
   .option('-o, --output <file>', 'Save the full JSON report to this file and print a short summary (every new finding with its selectors) instead')
   .action(async (url, options) => {
       // An id that does not exist would otherwise run nothing and report "no issues", which looks like a pass
+      // --audits takes exact ids, globs (v-*) and exclusions (!i-focus-order): resolve it to the exact ids to run
+      let requestedAudits = [];
       if (options.audits) {
-          const unknown = catalog.unknownIds(options.audits.split(',').map(s => s.trim()).filter(Boolean));
-          if (unknown.length) {
-              console.error(catalog.unknownIdsMessage(unknown, 'Run "npx wick-ag-lens audits" to list the valid ids.'));
+          try {
+              requestedAudits = catalog.resolveAuditSelection(options.audits.split(','));
+          } catch (err) {
+              console.error(err.message);
               process.exit(1);
           }
       }
@@ -118,13 +122,15 @@ program.command('audit <url>')
       }
 
       // 2. Build Rule & WCAG Scope Filters
+      if (options.boxes && !options.screenshot) console.error('[Audit] --boxes has no effect without -s (the boxes are drawn over the screenshots).');
       const filters = {
-          requestedAudits: options.audits ? options.audits.split(',').map(s => s.trim()).filter(Boolean) : [],
+          includeBoxes: Boolean(options.boxes && options.screenshot),
+          requestedAudits,
           wcagVersions: options.wcagVersion ? options.wcagVersion.split(',').map(s => s.trim().toUpperCase()) : [],
           wcagLevels: options.wcagLevel ? options.wcagLevel.split(',').map(s => s.trim().toUpperCase()) : []
       };
 
-      const screenshotQuality = options.screenshotQuality ?? 70;
+      const screenshotQuality = options.screenshotQuality ?? DEFAULT_SCREENSHOT_QUALITY;
       
       // 3. Execute Baseline Audit (Step 1)
       current.stage = 'baseline';
@@ -171,7 +177,7 @@ program.command('audit <url>')
 
 program.command('summary <file>')
   .description('Print a short view of a saved report: per step, every new finding with its audit id, severity and selectors')
-  .option('--audit <ids>', 'Show every element of these audits (comma-separated ids): selector, HTML snippet, issue, and how to fix it')
+  .option('--audit <ids>', 'Show every element of these audits (comma-separated ids, globs and exclusions, e.g. "v-*,!v-generic-link"): selector, HTML snippet, issue, and how to fix it')
   .option('--step <n>', 'Only this step number', (v) => parseInt(v, 10))
   .option('--informative', 'Also list informative/structure findings (default: violations and warnings only)')
   .option('--json', 'Print the summary as compact JSON instead of text')
@@ -185,13 +191,13 @@ program.command('summary <file>')
       }
       const opts = { step: options.step, informative: Boolean(options.informative) };
       if (options.audit) {
-          const ids = options.audit.split(',').map(s => s.trim()).filter(Boolean);
-          const unknown = catalog.unknownIds(ids);
-          if (unknown.length) {
-              console.error(catalog.unknownIdsMessage(unknown, 'Run "npx wick-ag-lens audits" to list the valid ids.'));
+          // exact ids, globs and ! exclusions, the same syntax as audit --audits
+          try {
+              console.log(summary.formatAuditSelection(report, options.audit.split(','), opts));
+          } catch (err) {
+              console.error(err.message);
               process.exit(1);
           }
-          console.log(ids.map(id => summary.formatAuditDetails(report, id, opts)).join('\n\n' + '-'.repeat(60) + '\n\n'));
       } else {
           console.log(options.json ? JSON.stringify(summary.summaryJson(report, opts), null, 2) : summary.formatSummary(report, opts));
       }
@@ -200,13 +206,14 @@ program.command('summary <file>')
 program.command('audits')
   .description('List every audit id with its name, category, severity and WCAG level. Use the ids with: audit --audits <list>')
   .option('--json', 'Print JSON (an array of audits) instead of a table')
-  .option('--id <list>', 'Only these audit ids (comma-separated)')
+  .option('--id <list>', 'Only these audits (comma-separated ids, globs and exclusions, same syntax as audit --audits, e.g. "v-*,!v-generic-link")')
   .option('--details', 'Also include what each audit checks, why it matters and how to fix it')
   .action((options) => {
-      const ids = options.id ? options.id.split(',').map(s => s.trim()).filter(Boolean) : [];
-      const unknown = catalog.unknownIds(ids);
-      if (unknown.length) {
-          console.error(catalog.unknownIdsMessage(unknown, 'Run "npx wick-ag-lens audits" to list the valid ids.'));
+      let ids = [];
+      try {
+          ids = options.id ? catalog.resolveAuditSelection(options.id.split(',')) : [];
+      } catch (err) {
+          console.error(err.message);
           process.exit(1);
       }
       const audits = catalog.listAudits({ ids, details: Boolean(options.details) });

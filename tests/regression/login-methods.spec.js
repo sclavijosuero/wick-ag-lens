@@ -80,7 +80,7 @@ test.describe('login failures', { tag: ['@logins', '@auth'] }, () => {
     const client = await connectMcp();
     try {
       const url = `${baseURL}/account.html`;
-      const base = (args) => callTool(client, 'audit_baseline', { requestedAudits: ['v-missing-alt'], url, ...args });
+      const base = (args) => callTool(client, 'audit_baseline', { requestedAudits: ['v-missing-alt'], url, full: true, ...args });
       expect(isBouncedToLogin((await base({})).json.audit_trail[0])).toBe(true);
       const wrong = await base({ loginUrl: `${baseURL}/login-2field.html`, user: CREDS.user, pass: 'not-the-password' });
       expect(isBouncedToLogin(wrong.json.audit_trail[0])).toBe(true);
@@ -137,7 +137,7 @@ test.describe('save the session once, reuse it later', { tag: ['@logins', '@auth
     const client = await connectMcp({ WICK_FIXTURE_URL: baseURL });
     try {
       const url = `${baseURL}/account.html`;
-      const base = (args) => callTool(client, 'audit_baseline', { requestedAudits: ['v-missing-alt'], url, ...args });
+      const base = (args) => callTool(client, 'audit_baseline', { requestedAudits: ['v-missing-alt'], url, full: true, ...args });
       const state = testInfo.outputPath('saved-state.json');
       const first = await base({ loginUrl: `${baseURL}/login-2field.html`, user: CREDS.user, pass: CREDS.password, saveAuthState: state });
       expect(isLoggedIn(first.json.audit_trail[0])).toBe(true);

@@ -88,7 +88,7 @@ test.describe('Live: Abi\'s Testing Dojo', { tag: ['@auth', '@live'] }, () => {
     const client = await connectMcp();
     const trail = [];
     try {
-      const filters = { requestedAudits: AUDITS, wcagVersions: ['2.0', '2.1'], wcagLevels: ['A', 'AA'], includeScreenshot: true };
+      const filters = { requestedAudits: AUDITS, wcagVersions: ['2.0', '2.1'], wcagLevels: ['A', 'AA'], includeScreenshot: true, full: true };
       const base = await callTool(client, 'audit_baseline', {
         url: `${SITE}/`, loginUrl: `${SITE}/login`, authSteps: toMcpSteps(LOGIN_STEPS), ...filters,
       });
@@ -101,7 +101,7 @@ test.describe('Live: Abi\'s Testing Dojo', { tag: ['@auth', '@live'] }, () => {
         trail.push(res.json);
       }
       // the server's own timeline matches what the calls returned
-      const full = await callTool(client, 'get_audit_trail', {});
+      const full = await callTool(client, 'get_audit_trail', { full: true });
       expect(full.json.audit_trail).toHaveLength(5);
     } finally {
       await attachScreenshots({ audit_trail: trail }, 'abi-mcp');

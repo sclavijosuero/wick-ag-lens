@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Stress page: hundreds of audited elements</title>
+  <style>
+    /* Compact grid so the page stays short: the baseline scrolls it in 250 px steps, and a very tall page would make that pass slow */
+    body { font: 12px sans-serif; margin: 8px; color: #111; }
+    #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 8px; }
+    .row { display: flex; align-items: center; gap: 3px; height: 22px; overflow: hidden; border-bottom: 1px solid #ddd; }
+    .row input { width: 60px; height: 16px; }
+    .row button { width: 16px; height: 16px; padding: 0; }
+    .row img { width: 14px; height: 14px; }
+    .row .zero { display: inline-block; width: 0; height: 0; }   /* zero-size elements: the audits still report them */
+    #load-more { margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <!--
+    FIXTURE for measuring the cost of the audits on a big page (tests/benchmark/tools/measure-timing.js, "stress" journey).
+    Deterministic: no network, no timers, no animation. Every row has 6 audited elements:
+      an input with only a placeholder         v-unlabeled-inputs, v-placeholder-label
+      an empty button                          v-empty-buttons
+      an image without alt                     v-missing-alt
+      a link that says "click here"            v-generic-link
+      a zero-size empty link                   v-empty-links (a box of 0 x 0 px)
+      a focusable span                         i-focus-order
+    250 rows at load, +150 for every click on #load-more: about 1,500 elements after load, 2,400 after two clicks.
+  -->
+  <h1>Stress page</h1>
+  <button id="load-more" type="button">Load 150 more rows</button>
+  <main id="grid"></main>
+
+  <script>
+    const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    let next = 1;
+    function addRows(n) {
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < n; i++, next++) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML =
+          '<input type="text" placeholder="Name ' + next + '">' +
+          '<button type="button"></button>' +
+          '<img src="' + GIF + '">' +
+          '<a href="#r' + next + '">click here</a>' +
+          '<a class="zero" href="#z' + next + '"></a>' +
+          '<span tabindex="0" role="button">go</span>';
+        frag.appendChild(row);
+      }
+      document.getElementById('grid').appendChild(frag);
+    }
+    addRows(250);
+    document.getElementById('load-more').addEventListener('click', () => addRows(150));
+  </script>
+</body>
+</html>

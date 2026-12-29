@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Boxes demo: where is each audited element on the screenshot?</title>
+  <style>
+    /* Everything is placed in absolute pixels, so the expected box of each element is known:
+         #big      a normal box:                 [100, 50, 120, 40]
+         #zero     an empty link of 0 x 0 px:    [300, 60, 0, 0]       it still has a position
+         #tiny     an image of 2 x 2 px:         [400, 60, 2, 2]       "very small": the viewer draws a marker, not a box
+         #below    far below the fold:           [100, 2000, 120, 40]  outside the 1280 x 800 screenshot
+         #inframe  inside the iframe below:      [525, 235, 60, 20]    the iframe is at (500, 200), border 5 px, content offset (20, 30) */
+    html, body { margin: 0; padding: 0; }
+    .at { position: absolute; display: block; margin: 0; padding: 0; border: 0; }
+    #big { left: 100px; top: 50px; width: 120px; height: 40px; background: #ddd; }
+    #zero { left: 300px; top: 60px; width: 0; height: 0; }
+    #tiny { left: 400px; top: 60px; width: 2px; height: 2px; }
+    #below { left: 100px; top: 2000px; width: 120px; height: 40px; background: #ddd; }
+    iframe { position: absolute; left: 500px; top: 200px; width: 300px; height: 150px; border: 5px solid #888; padding: 0; }
+  </style>
+</head>
+<body>
+  <h1 style="position:absolute;left:100px;top:0;margin:0;font-size:16px">Boxes demo</h1>
+  <button id="big" class="at" type="button"></button>
+  <a id="zero" class="at" href="#zero"></a>
+  <img id="tiny" class="at" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+  <button id="below" class="at" type="button"></button>
+  <iframe title="Boxes demo frame" src="boxes-frame.html"></iframe>
+</body>
+</html>

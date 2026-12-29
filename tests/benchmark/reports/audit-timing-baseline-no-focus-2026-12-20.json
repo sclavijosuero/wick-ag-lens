@@ -1,0 +1,318 @@
+{
+  "measured": "2026-12-20T23:42:04.147Z",
+  "node": "v26.13.0",
+  "platform": "win32 x64",
+  "cpus": 14,
+  "audits": "!i-focus-order",
+  "runs": 3,
+  "journeys": {
+    "steps-demo (11 steps, every step action)": {
+      "steps": [
+        {
+          "action": "navigate",
+          "selector": "Initial Page Load"
+        },
+        {
+          "action": "click",
+          "selector": "#open-panel"
+        },
+        {
+          "action": "fill",
+          "selector": "#email"
+        },
+        {
+          "action": "fill",
+          "selector": "#email"
+        },
+        {
+          "action": "select",
+          "selector": "#country"
+        },
+        {
+          "action": "hover",
+          "selector": "#help"
+        },
+        {
+          "action": "press",
+          "selector": "#search"
+        },
+        {
+          "action": "wait",
+          "selector": ".toast"
+        },
+        {
+          "action": "wait",
+          "selector": "300"
+        },
+        {
+          "action": "press",
+          "selector": "active"
+        },
+        {
+          "action": "press",
+          "selector": "active"
+        }
+      ],
+      "modes": {
+        "noImages": {
+          "stepMedianMs": [
+            38,
+            20,
+            22,
+            13,
+            16,
+            16,
+            14,
+            17,
+            17,
+            17,
+            17
+          ],
+          "totalAuditMedianMs": 227,
+          "wallMedianMs": 30927,
+          "everyRun": [
+            {
+              "wallMs": 30927,
+              "stepMs": [
+                47,
+                38,
+                34,
+                14,
+                18,
+                16,
+                14,
+                18,
+                16,
+                17,
+                17
+              ]
+            },
+            {
+              "wallMs": 30938,
+              "stepMs": [
+                31,
+                20,
+                22,
+                13,
+                16,
+                16,
+                18,
+                17,
+                17,
+                15,
+                25
+              ]
+            },
+            {
+              "wallMs": 30891,
+              "stepMs": [
+                38,
+                16,
+                19,
+                13,
+                13,
+                16,
+                14,
+                14,
+                37,
+                32,
+                15
+              ]
+            }
+          ]
+        },
+        "withImages": {
+          "stepMedianMs": [
+            52,
+            38,
+            36,
+            29,
+            33,
+            28,
+            37,
+            28,
+            25,
+            39,
+            28
+          ],
+          "totalAuditMedianMs": 366,
+          "wallMedianMs": 31336,
+          "everyRun": [
+            {
+              "wallMs": 31336,
+              "stepMs": [
+                50,
+                39,
+                36,
+                22,
+                33,
+                24,
+                32,
+                21,
+                24,
+                42,
+                39
+              ]
+            },
+            {
+              "wallMs": 30882,
+              "stepMs": [
+                55,
+                38,
+                37,
+                32,
+                33,
+                28,
+                37,
+                28,
+                43,
+                39,
+                27
+              ]
+            },
+            {
+              "wallMs": 31403,
+              "stepMs": [
+                52,
+                35,
+                35,
+                29,
+                32,
+                37,
+                37,
+                29,
+                25,
+                27,
+                28
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "dedupe-demo (6 steps, 3 of them change nothing)": {
+      "steps": [
+        {
+          "action": "navigate",
+          "selector": "Initial Page Load"
+        },
+        {
+          "action": "click",
+          "selector": "#open-panel"
+        },
+        {
+          "action": "wait",
+          "selector": "300"
+        },
+        {
+          "action": "wait",
+          "selector": "300"
+        },
+        {
+          "action": "fill",
+          "selector": "#email"
+        },
+        {
+          "action": "wait",
+          "selector": "300"
+        }
+      ],
+      "modes": {
+        "noImages": {
+          "stepMedianMs": [
+            30,
+            17,
+            15,
+            15,
+            14,
+            15
+          ],
+          "totalAuditMedianMs": 108,
+          "wallMedianMs": 15760,
+          "everyRun": [
+            {
+              "wallMs": 15762,
+              "stepMs": [
+                31,
+                17,
+                15,
+                16,
+                14,
+                17
+              ]
+            },
+            {
+              "wallMs": 15712,
+              "stepMs": [
+                29,
+                17,
+                17,
+                15,
+                15,
+                15
+              ]
+            },
+            {
+              "wallMs": 15760,
+              "stepMs": [
+                30,
+                16,
+                15,
+                13,
+                13,
+                13
+              ]
+            }
+          ]
+        },
+        "withImages": {
+          "stepMedianMs": [
+            32,
+            19,
+            17,
+            14,
+            21,
+            32
+          ],
+          "totalAuditMedianMs": 123,
+          "wallMedianMs": 15898,
+          "everyRun": [
+            {
+              "wallMs": 15890,
+              "stepMs": [
+                32,
+                19,
+                17,
+                20,
+                21,
+                14
+              ]
+            },
+            {
+              "wallMs": 15898,
+              "stepMs": [
+                32,
+                17,
+                14,
+                13,
+                14,
+                32
+              ]
+            },
+            {
+              "wallMs": 16076,
+              "stepMs": [
+                52,
+                35,
+                40,
+                14,
+                33,
+                33
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

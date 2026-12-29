@@ -109,6 +109,51 @@ function unknownIdsMessage(unknown, how) {
   return `Unknown audit id${unknown.length > 1 ? 's' : ''}: ${parts.join(', ')}. ${how}`;
 }
 
+// Turns an audit selection into the exact list of ids to run. Each entry is an exact id, a glob, or either with a
+// leading "!" to remove what it matches. Entries apply left to right on a selection that starts empty (or, when the
+// first entry is a "!", on every audit). A glob uses "*" (any characters) and "?" (one character).
+//   ["v-*"]                    every violation audit
+//   ["*", "!i-focus-order"]    everything but the focus order  (same as ["!i-focus-order"])
+// An empty list returns [] ("no selection", which callers treat as "run everything"). Throws on a typo: an exact id
+// that does not exist, a glob or "!" entry that matches no audit at all, or a selection that ends up empty.
+function resolveAuditSelection(entries) {
+  const list = (entries || []).map((e) => String(e).trim()).filter(Boolean);
+  if (!list.length) return [];
+  const ids = allIds();
+  const hasWildcard = (s) => /[*?]/.test(s);
+  const toRegExp = (p) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+
+  const unknown = [];
+  const noMatch = [];
+  for (const entry of list) {
+    const pattern = entry.startsWith('!') ? entry.slice(1).trim() : entry;
+    if (!pattern) { noMatch.push(entry); continue; }
+    if (hasWildcard(pattern)) {
+      const re = toRegExp(pattern);
+      if (!ids.some((id) => re.test(id))) noMatch.push(entry);
+    } else if (!ids.includes(pattern)) {
+      unknown.push(pattern);
+    }
+  }
+  if (unknown.length) throw new Error(unknownIdsMessage(unknown, 'List the valid ids with "npx wick-ag-lens audits" (or the list_audits tool).'));
+  if (noMatch.length) {
+    throw new Error(`No audit matches: ${noMatch.join(', ')}. Check the pattern against "npx wick-ag-lens audits" (ids start with v- or i-).`);
+  }
+
+  const selected = new Set(list[0].startsWith('!') ? ids : []);
+  for (const entry of list) {
+    const negate = entry.startsWith('!');
+    const pattern = negate ? entry.slice(1).trim() : entry;
+    const re = toRegExp(pattern);
+    for (const id of ids) {
+      if (!re.test(id)) continue;
+      if (negate) selected.delete(id); else selected.add(id);
+    }
+  }
+  if (!selected.size) throw new Error(`The audit selection "${list.join(',')}" leaves no audit to run.`);
+  return ids.filter((id) => selected.has(id));
+}
+
 // Plain text for a terminal: grouped by tab, one line per audit
 function formatTable(audits, { details = false } = {}) {
   const lines = [];
@@ -133,4 +178,4 @@ function formatTable(audits, { details = false } = {}) {
   return lines.join('\n');
 }
 
-module.exports = { findCorePath, listAudits, allIds, unknownIds, unknownIdsMessage, formatTable, plain, TAB_NAMES };
+module.exports = { findCorePath, listAudits, allIds, unknownIds, unknownIdsMessage, resolveAuditSelection, formatTable, plain, TAB_NAMES };

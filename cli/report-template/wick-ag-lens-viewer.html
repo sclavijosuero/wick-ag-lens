@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #f5f6f8; --panel: #ffffff; --panel-2: #eef0f4; --border: #d9dde5;
-    --text: #1b1f27; --muted: #5d6676; --accent: #2457d6; --accent-soft: #e3ebff;
+    --text: #1b1f27; --muted: #5d6676; --accent: #2457d6; --accent-soft: #e3ebff; --on-accent: #ffffff;
     --critical: #b3261e; --serious: #c4560a; --moderate: #8a6d00; --minor: #1f6f8b;
     --manual: #6b4bb8; --informative: #4b5565;
     --good: #1c7c3c; --good-soft: #def3e4; --bad: #b3261e; --bad-soft: #fde7e5;
@@ -16,7 +16,7 @@
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #0f1218; --panel: #171b23; --panel-2: #1e232d; --border: #2b3240;
-      --text: #e6e9ef; --muted: #98a1b3; --accent: #7aa2ff; --accent-soft: #1c2742;
+      --text: #e6e9ef; --muted: #98a1b3; --accent: #7aa2ff; --accent-soft: #1c2742; --on-accent: #0d1424;
       --critical: #ff8a80; --serious: #ffab66; --moderate: #f0d060; --minor: #6cc4e0;
       --manual: #b9a0f5; --informative: #aab3c4;
       --good: #6fd08c; --good-soft: #15301f; --bad: #ff8a80; --bad-soft: #3a1b19;
@@ -25,7 +25,7 @@
   }
   :root[data-theme="dark"] {
     --bg: #0f1218; --panel: #171b23; --panel-2: #1e232d; --border: #2b3240;
-    --text: #e6e9ef; --muted: #98a1b3; --accent: #7aa2ff; --accent-soft: #1c2742;
+    --text: #e6e9ef; --muted: #98a1b3; --accent: #7aa2ff; --accent-soft: #1c2742; --on-accent: #0d1424;
     --critical: #ff8a80; --serious: #ffab66; --moderate: #f0d060; --minor: #6cc4e0;
     --manual: #b9a0f5; --informative: #aab3c4;
     --good: #6fd08c; --good-soft: #15301f; --bad: #ff8a80; --bad-soft: #3a1b19;
@@ -50,7 +50,12 @@
   .file-btn:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
   .ghost { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; }
 
-  .app { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
+  .app { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--side-w, 320px) 8px minmax(0, 1fr); }
+  .splitter { cursor: col-resize; background: var(--panel-2); border-right: 1px solid var(--border); touch-action: none; position: relative; }
+  .splitter::after { content: ""; position: absolute; left: 2px; top: 50%; width: 3px; height: 36px; margin-top: -18px; border-radius: 2px; background: var(--muted); opacity: .5; }
+  .splitter:hover, .splitter.drag, .splitter:focus-visible { background: var(--accent-soft); }
+  .splitter:hover::after, .splitter.drag::after, .splitter:focus-visible::after { background: var(--accent); opacity: 1; }
+  body.resizing { cursor: col-resize; user-select: none; }
   aside { background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; min-height: 0; }
   aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 12px 16px 4px; }
   aside .hint { color: var(--muted); font-size: 12px; padding: 0 16px 6px; }
@@ -68,6 +73,19 @@
   .step .chips { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
   .step .delta { display: flex; gap: 10px; margin-top: 5px; flex-wrap: wrap; font-size: 12px; font-weight: 600; }
   .step .info { margin-top: 3px; font-size: 11px; color: var(--muted); }
+  /* How long the audits of this step took: a pill with a bar sized against the slowest step, so slow steps stand out at a glance */
+  .step .time { margin-top: 7px; padding: 5px 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); }
+  .step .time .label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--accent); }
+  .step .time .label svg { flex: none; }
+  .step .time .bar { height: 4px; margin-top: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
+  .step .time .bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+  .step .time.slowest { border-color: var(--serious); }
+  .step .time.slowest .label { color: var(--serious); }
+  .step .time.slowest .bar i { background: var(--serious); }
+  .step .time.fastest { border-color: var(--good); }
+  .step .time.fastest .label { color: var(--good); }
+  .step .time.fastest .bar i { background: var(--good); }
+  .step .time .tag { margin-left: auto; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 
   .d-new { color: var(--bad); } .d-new.zero { color: var(--muted); font-weight: 500; }
   .d-carry { color: var(--carry); } .d-carry.zero { color: var(--muted); font-weight: 500; }
@@ -91,11 +109,119 @@
   .pill.res { color: var(--good); background: var(--good-soft); border-color: transparent; }
   .state .note { color: var(--muted); font-size: 12px; }
 
-  .viewer { padding: 12px; background: var(--panel-2); display: grid; place-items: center; min-height: 200px; border-radius: 0 0 10px 10px; }
+  .viewer { position: relative; padding: 12px; background: var(--panel-2); display: grid; place-items: center; min-height: 200px; border-radius: 0 0 10px 10px; }
   .viewer img { max-width: 100%; max-height: 70vh; border: 1px solid var(--border); background: #fff; display: block; cursor: zoom-in; }
   .viewer img.full { max-height: none; cursor: zoom-out; }
   .viewer-wrap { overflow: auto; max-width: 100%; }
   .noimg { color: var(--muted); padding: 40px; }
+  .sameshot { color: var(--muted); font-size: 12px; padding: 6px 12px 0; }
+  /* Element boxes (a report made with --boxes): drawn over the screenshot in percentages, so they follow the image when it is scaled */
+  .boxbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px 12px; font-size: 12px; color: var(--muted); }
+  .shot { position: relative; display: inline-block; line-height: 0; }
+  .overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .bx { position: absolute; box-sizing: border-box; min-width: 3px; min-height: 3px; margin: 0; padding: 0; background: transparent;
+        border: 2px solid currentColor; border-radius: 2px; cursor: pointer; pointer-events: auto; color: var(--informative); }
+  .bx { box-shadow: 0 0 0 1px rgba(255,255,255,.9); }   /* a thin light halo keeps a box readable on dark parts of the page */
+  /* the severity is told by the colour AND by the line (so it also works without colour): the more serious, the thicker and the more solid */
+  :is(.bx, .bxsw)[data-sev="Critical"]    { color: var(--critical);    border: 3px solid; }
+  :is(.bx, .bxsw)[data-sev="Serious"]     { color: var(--serious);     border: 2.5px solid; }
+  :is(.bx, .bxsw)[data-sev="Moderate"]    { color: var(--moderate);    border: 2px solid; }
+  :is(.bx, .bxsw)[data-sev="Minor"]       { color: var(--minor);       border: 2.5px dotted; }
+  :is(.bx, .bxsw)[data-sev="Manual"]      { color: var(--manual);      border: 4px double; }
+  :is(.bx, .bxsw)[data-sev="Informative"] { color: var(--informative); border: 1.5px solid; }
+  .bxsw { display: inline-block; width: 24px; height: 12px; box-sizing: border-box; background: transparent; vertical-align: middle; }
+  #boxLegend { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
+  #boxLegend .lg { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; }
+  .boxbar .note { flex: 1 1 100%; }
+  .bx.hov { z-index: 2; border-style: solid; border-width: 3px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor; background: color-mix(in srgb, currentColor 14%, transparent); }
+  /* the pointer on a box: only an outline, never z-index or a fill, so the stacking (smallest on top) keeps small boxes reachable */
+  .bx:hover:not(.focus):not(.hov) { box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor; }
+  .bx.focus { z-index: 3; border-style: solid; border-width: 3px; background: color-mix(in srgb, currentColor 20%, transparent); animation: bxPulse 1.1s ease-out 2; }
+  /* width 0 or only a few pixels: a box would be invisible, so the element gets a small square marker centred on its position */
+  .bx.pt { width: 14px; height: 14px; min-width: 14px; min-height: 14px; transform: translate(-50%, -50%); background: #fff; border-style: solid; border-width: 2px; border-radius: 3px; }
+  .bx.pt::after { content: ""; position: absolute; inset: 2px; background: currentColor; }
+  .bx.pt.focus, .bx.pt.hov, .bx.pt:hover { width: 20px; height: 20px; min-width: 20px; min-height: 20px; }
+  /* Focus order path (the Display Focus Order audit): a line through the centre of each tab stop, with a numbered stop on top (as in the extension) */
+  .fpath { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .fpath polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .fpath .under { stroke: #fff; stroke-width: 6; } .fpath .over { stroke: #9c27b0; stroke-width: 2.5; }
+  .fpath .dash.under { stroke-dasharray: 6 7; stroke-width: 4; opacity: .55; } .fpath .dash.over { stroke-dasharray: 6 7; stroke-width: 2; opacity: .65; }
+  /* stops that are not on the screenshot: an arrow on the edge they are beyond, with their numbers */
+  .fedge { position: absolute; z-index: 4; margin: 0; padding: 0 9px; height: 24px; box-sizing: border-box; border: 2px solid #fff; border-radius: 12px; background: #9c27b0; color: #fff;
+           font-family: inherit; font-size: 11px; font-weight: bold; line-height: 20px; white-space: nowrap; cursor: pointer; pointer-events: auto; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .fedge.bad { background: #d93025; }
+  .fedge.down { transform: translate(-50%, -100%); margin-top: -3px; } .fedge.up { transform: translate(-50%, 0); margin-top: 3px; }
+  .fedge.right { transform: translate(-100%, -50%); margin-left: -3px; } .fedge.left { transform: translate(0, -50%); margin-left: 3px; }
+  .fedge:hover { outline: 3px solid #1b1f27; }
+  .fstop { position: absolute; z-index: 4; transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 6px; margin: 0; box-sizing: border-box;
+           border: 2px solid #fff; border-radius: 12px; background: #9c27b0; color: #fff; font-family: inherit; font-size: 11px; font-weight: bold; line-height: 20px; text-align: center;
+           cursor: pointer; pointer-events: auto; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .fstop.bad { background: #d93025; }
+  .fstop.hov { z-index: 5; transform: translate(-50%, -50%) scale(1.2); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1b1f27; }
+  .fstop.on { z-index: 6; transform: translate(-50%, -50%) scale(1.3); background: #fff; color: #7b1fa2; border-color: #7b1fa2; border-width: 3px; box-shadow: 0 0 0 2px #fff, 0 0 0 5px #1b1f27, 0 0 0 0 rgba(156,39,176,.8); animation: stopPulse 1s ease-out 3; }
+  .fstop.on.bad { color: #b3261e; border-color: #b3261e; box-shadow: 0 0 0 2px #fff, 0 0 0 5px #1b1f27, 0 0 0 0 rgba(217,48,37,.8); }
+  @keyframes stopPulse { 100% { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #1b1f27, 0 0 0 20px rgba(156,39,176,0); } }
+  @media (prefers-reduced-motion: reduce) { .fstop.on { animation: none; } }
+  @keyframes bxPulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 12px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .bx.focus { animation: none; } tr.row.flash td { animation: none; } }
+  /* the switches of the screenshot (all boxes, focus path): filled when on */
+  button.tool { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1.5px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; cursor: pointer; }
+  button.tool:hover { background: var(--accent); color: var(--on-accent); }
+  button.tool[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  button.tool svg { flex: none; }
+  .boxbar .note, .toolbar .note { color: var(--muted); font-size: 12px; }
+  /* a resolved finding: go to the step where it was last on the page, and the picture of where it was */
+  .returnbar { position: sticky; top: -16px; z-index: 20; box-shadow: 0 2px 6px rgba(0,0,0,.18); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 8px; font-size: 13px; }
+  .thumb { position: relative; display: block; overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer; max-width: 100%; }
+  .thumb img { position: absolute; display: block; max-width: none; margin: 0; border: 0; cursor: pointer; }
+  .thumb .bx, .thumb .fedge { pointer-events: none; }
+  .thumb.static { cursor: default; background: repeating-linear-gradient(45deg, var(--panel-2) 0 6px, var(--border) 6px 7px); }
+  .beyond-label[data-sev="Critical"] { background: var(--critical); } .beyond-label[data-sev="Serious"] { background: var(--serious); }
+  .beyond-label[data-sev="Moderate"] { background: var(--moderate); } .beyond-label[data-sev="Minor"] { background: var(--minor); }
+  .beyond-label[data-sev="Manual"] { background: var(--manual); } .beyond-label[data-sev="Informative"] { background: var(--informative); }
+  .beyond-label.start { transform: translate(0, -50%); }
+  .beyond-label { position: absolute; transform: translate(-50%, -50%); padding: 1px 9px; border-radius: 10px; background: var(--informative); color: var(--bg); border: 2px solid var(--bg); font-size: 11px; font-weight: bold; line-height: 18px; white-space: nowrap; pointer-events: none; }
+  .lastseen-note { color: var(--text); font-weight: 600; }
+  .lastseen-cap { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  button.locate, button.uptop { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--accent); cursor: pointer; }
+  button.locate:hover:not(:disabled), button.uptop:hover { background: var(--accent-soft); }
+  button.locate[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.locate:disabled { opacity: .35; cursor: not-allowed; }
+  td.loc { width: 1%; padding-right: 0; }
+  .sr { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  tr.row.flash td { animation: rowFlash 1.4s ease-out; }
+  /* hover tooltip of a box, and the info panel of the selected element (placed in the quadrant opposite to the box, as in the extension) */
+  .tip, .ipanel { --sev: var(--informative); }
+  :is(.tip, .ipanel)[data-sev="Critical"] { --sev: var(--critical); } :is(.tip, .ipanel)[data-sev="Serious"] { --sev: var(--serious); }
+  :is(.tip, .ipanel)[data-sev="Moderate"] { --sev: var(--moderate); } :is(.tip, .ipanel)[data-sev="Minor"] { --sev: var(--minor); }
+  :is(.tip, .ipanel)[data-sev="Manual"] { --sev: var(--manual); } :is(.tip, .ipanel)[data-sev="Informative"] { --sev: var(--informative); }
+  .tip { position: absolute; z-index: 40; pointer-events: none; max-width: min(360px, calc(100% - 16px)); padding: 7px 11px 8px; border-radius: 8px; background: #1b1f27; color: #fff;
+         font-size: 12px; line-height: 1.4; text-align: left; border-left: 5px solid var(--sev); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  .tip .tip-h { font-weight: 700; } .tip .tip-i { color: #e6e9ef; }
+  .tip .tip-s { color: #b9c3d6; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tip .tip-f { color: #8f9bb3; font-size: 11px; margin-top: 3px; }
+  /* the panel is told apart from the screenshot by a dark header band, a dark 2px border and a strong shadow, in light and dark themes alike */
+  .ipanel { position: absolute; z-index: 35; display: flex; flex-direction: column; width: min(360px, calc(100% - 24px)); max-height: min(400px, calc(100% - 24px)); overflow: hidden; border-radius: 10px;
+            background: var(--panel); color: var(--text); border: 2px solid #1b1f27; box-shadow: 0 0 0 2px #fff, 0 12px 32px rgba(0,0,0,.55); font-size: 12.5px; line-height: 1.4; text-align: left; }
+  .ipanel.at-left { left: 14px; } .ipanel.at-right { right: 14px; } .ipanel.at-top { top: 14px; } .ipanel.at-bottom { bottom: 14px; }
+  .ip-head { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; background: #1b1f27; color: #fff; border-left: 8px solid var(--sev); }
+  .ip-head strong { flex: 1 1 auto; font-size: 13px; line-height: 1.3; }
+  .ip-close { flex: none; width: 26px; height: 26px; padding: 0; border: 1px solid #8f9bb3; border-radius: 6px; background: transparent; color: #fff; }
+  .ip-close:hover { background: #3a4152; }
+  .ip-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 12px 4px; }
+  .ip-cat, .ip-more { color: var(--muted); font-size: 12px; } .ip-issue { margin-top: 3px; font-weight: 600; }
+  .ip-label { margin: 8px 0 2px; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .ip-code { position: relative; padding: 3px 32px 3px 7px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; max-height: 58px; overflow: auto; }
+  .ip-code .mono { word-break: break-all; } .ip-code pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+  .ip-code .copy { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 5px; background: var(--panel); color: var(--accent); }
+  .ipanel p { margin: 0; } .ip-wcag { margin-top: 6px; }
+  .ipanel details { margin-top: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; background: var(--panel-2); }
+  .ipanel summary { cursor: pointer; font-weight: 650; min-height: 24px; line-height: 24px; } .ipanel details[open] summary { border-bottom: 1px solid var(--border); margin-bottom: 4px; } .ipanel details > div { padding-bottom: 4px; }
+  .ip-foot { flex: none; display: flex; justify-content: flex-end; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel-2); }
+  .ip-foot button.tool { padding: 3px 10px; }
+  tr.row.sel td { background: var(--accent-soft); } tr.row.sel td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+  tr.row.hovr td { background: var(--panel-2); }
+  @keyframes rowFlash { 0% { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
 
   .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
   .sev-Critical { color: var(--critical); } .sev-Serious { color: var(--serious); }
@@ -123,6 +249,18 @@
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 7px 12px; border-top: 1px solid var(--border); vertical-align: top; }
   th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--panel-2); }
+  /* the tree: a folded header per group, category and audit */
+  tr.node td { padding: 0; border-top: 1px solid var(--border); background: var(--panel-2); }
+  tr.node.group td { border-top: 3px solid var(--border); }
+  .nodebtn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 6px 12px; border: 0; background: transparent; color: var(--text); text-align: left; font-weight: 700; }
+  tr.node.cat .nodebtn { padding-left: 30px; font-weight: 650; } tr.node.audit .nodebtn { padding-left: 48px; font-weight: 600; font-size: 13px; }
+  tr.node.audit td { background: var(--panel); }
+  .nodebtn:hover { background: var(--accent-soft); }
+  .nodebtn .caret { flex: none; width: 12px; font-size: 10px; color: var(--muted); transition: transform .15s; } .nodebtn[aria-expanded="true"] .caret { transform: rotate(90deg); }
+  .nodebtn .n { color: var(--muted); font-weight: 500; font-size: 12px; } .nodebtn .chips { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { padding: 5px 12px; border: 0; background: var(--panel); font-weight: 600; min-height: 28px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   tr.row { cursor: pointer; }
   tr.row.audit-start td { border-top: 4px solid var(--muted); }
   tr.row:hover td { background: var(--panel-2); }
@@ -147,6 +285,7 @@
 
   @media (max-width: 800px) {
     .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .splitter { display: none; }
     aside { border-right: none; border-bottom: 1px solid var(--border); max-height: 42vh; }
   }
 </style>
@@ -183,7 +322,7 @@
   const isIssue = (sev) => sev !== 'Informative';
   const MAP_PREFIX = 'map:';
 
-  const state = { data: null, idx: 0, tab: 'new', sev: '', q: '', expanded: new Set() };
+  const state = { data: null, idx: 0, tab: 'new', sev: '', q: '', qMap: '', expanded: new Set(), view: 'tree', tree: new Map(), trs: [], nodeBtn: new Map(), curTab: null, curRows: [], visibleRows: [], focusRow: null, hoverRow: null, panelOpen: false, panelSide: null, showAll: false, showPath: false, pathRows: null, returnTo: null };
   const $ = (id) => document.getElementById(id);
   const app = $('app');
 
@@ -212,45 +351,129 @@
     return `${DETECTION_LABELS[i.detection] || i.detection}${i.detection_note ? ' - ' + decodeEntities(i.detection_note) : ''}`;
   }
 
-  $('themeBtn').addEventListener('click', () => {
+  // Theme: three choices, shown on the button. Auto follows the system setting, Light and Dark force one.
+  // Click to go to the next one: Auto -> Light -> Dark -> Auto. The choice is remembered when the browser allows it.
+  const THEMES = ['auto', 'light', 'dark'];
+  const THEME_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  function applyTheme(mode) {
     const root = document.documentElement;
-    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    root.dataset.theme = dark ? 'light' : 'dark';
+    if (mode === 'auto') delete root.dataset.theme; else root.dataset.theme = mode;
+    const next = THEMES[(THEMES.indexOf(mode) + 1) % THEMES.length];
+    const btn = $('themeBtn');
+    btn.textContent = `Theme: ${THEME_LABELS[mode]}`;
+    btn.title = `Theme: ${THEME_LABELS[mode]}${mode === 'auto' ? ' (follows your system)' : ''}. Click for ${THEME_LABELS[next]}. Options: Auto (follows your system), Light, Dark.`;
+    btn.dataset.mode = mode;
+    try { localStorage.setItem('wick-viewer-theme', mode); } catch (e) { /* storage can be blocked (file:// or private window): the choice just is not remembered */ }
+  }
+  let savedTheme = 'auto';
+  try { const s = localStorage.getItem('wick-viewer-theme'); if (THEMES.includes(s)) savedTheme = s; } catch (e) { /* ignore */ }
+  applyTheme(savedTheme);
+  $('themeBtn').addEventListener('click', () => {
+    applyTheme(THEMES[(THEMES.indexOf($('themeBtn').dataset.mode) + 1) % THEMES.length]);
   });
 
   // ---------- file loading ----------
-  function showError(msg) { const e = $('err'); if (e) e.textContent = msg || ''; }
+  // The error line is part of the welcome screen; once a report is shown it is gone, so a failed second file is reported in the header
+  function showError(msg) {
+    const e = $('err');
+    if (e) e.textContent = msg || '';
+    else if (msg) $('meta').textContent = msg;
+  }
 
-  function loadFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onerror = () => showError('Could not read file.');
-    reader.onload = () => {
-      try {
-        // CLI stdout redirected to a file starts with "[Audit] ..." log lines before the JSON; skip them.
-        let text = String(reader.result).replace(/^﻿/, '');
-        if (!/^\s*\{/.test(text)) {
-          const start = text.search(/^\{\s*$/m);
-          if (start !== -1) text = text.slice(start);
-        }
-        const data = JSON.parse(text);
-        if (!data || !Array.isArray(data.audit_trail)) throw new Error('No "audit_trail" array found in this file.');
-        data.derived = derive(data);
-        Object.assign(state, { data, idx: 0, tab: 'new', sev: '', q: '' });
-        state.expanded.clear();
-        $('meta').textContent = `${file.name} · ${data.audit_trail.length} steps` +
-          (data.timestamp ? ` · ${new Date(data.timestamp).toLocaleString()}` : '');
-        render();
-      } catch (err) {
-        showError('Invalid file: ' + err.message);
+  // Report format 2 (report_format: 2) keeps each page element once in element_table and points to it from the findings
+  // ({ el, issue, type } instead of { selector, htmlSnippet, issueText, legend }). Turn it back into the layout the rest of
+  // this page reads. A report from 3.1.0 or earlier has no report_format and is used as it is. Same logic as cli/report-format.cjs
+  // (this page is a single file, so it cannot require it).
+  function expandReport(data) {
+    if (!data || Number(data.report_format) < 2 || !data.element_table) return data;
+    const entries = data.element_table;
+    const walk = (n) => {
+      if (Array.isArray(n)) return n.map(walk);
+      if (!n || typeof n !== 'object') return n;
+      if (typeof n.el === 'string' && entries[n.el]) {
+        const { el, issue, type, ...rest } = n;
+        const out = { selector: entries[el].sel, htmlSnippet: entries[el].html };
+        if (issue !== undefined) out.issueText = issue;
+        if (type !== undefined) out.legend = type;
+        return Object.assign(out, rest);
       }
+      return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, walk(v)]));
     };
-    reader.readAsText(file);
+    const shots = data.screenshot_table || {};   // each distinct screenshot once; a step points to it with "screenshot"
+    const { report_format, element_table, screenshot_table, ...rest } = data;
+    rest.audit_trail = (data.audit_trail || []).map((step) => {
+      const out = {};
+      for (const [k, v] of Object.entries(step)) {
+        if (k === 'screenshot' && typeof v === 'string' && shots[v] !== undefined) out.screenshot_base64 = shots[v];   // the same string for steps that share an image
+        else if (k === 'boxes' && v && typeof v === 'object' && !Array.isArray(v)) {   // { elementId: [x, y, w, h] } -> [{ selector, htmlSnippet, box }]
+          out.element_boxes = Object.entries(v).filter(([id]) => entries[id]).map(([id, box]) => ({ selector: entries[id].sel, htmlSnippet: entries[id].html, box }));
+        }
+        else if (['new_findings', 'resolved_findings', 'page_state_maps'].includes(k) && v !== undefined) out[k] = walk(v);
+        else out[k] = v;
+      }
+      return out;
+    });
+    return rest;
+  }
+
+  // The text of a File. Blob.text() first, FileReader as the fallback; both report WHY a read failed (the browser's reason).
+  function readFileText(file) {
+    if (typeof file.text === 'function') return file.text();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error || new Error('unknown reason'));
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(file);
+    });
+  }
+
+  function showReport(text, name) {
+    // CLI stdout redirected to a file starts with "[Audit] ..." log lines before the JSON; skip them.
+    text = text.replace(/^﻿/, '');
+    if (!/^\s*\{/.test(text)) {
+      const start = text.search(/^\{\s*$/m);
+      if (start !== -1) text = text.slice(start);
+    }
+    const data = expandReport(JSON.parse(text));   // the old layout and report format 2 both end up in the layout this page reads
+    if (!data || !Array.isArray(data.audit_trail)) throw new Error('No "audit_trail" array found in this file.');
+    data.derived = derive(data);
+    Object.assign(state, { data, idx: 0, tab: 'new', sev: '', q: '', qMap: '', focusRow: null, hoverRow: null, panelOpen: false, visibleRows: [], pathRows: null, returnTo: null });
+    state.expanded.clear(); state.tree.clear();
+    $('meta').textContent = `${name} · ${data.audit_trail.length} steps` +
+      (data.timestamp ? ` · ${new Date(data.timestamp).toLocaleString()}` : '');
+    render();
+  }
+
+  async function loadFile(file) {
+    if (!file) { showError('No file received. Drop a .json file, or use "Open JSON file" above.'); return; }
+    let text;
+    try {
+      text = await readFileText(file);
+    } catch (err) {
+      // Say why: a file dragged from an editor, a zip or a folder view, or one moved, locked or changed since it was picked, cannot always be read
+      const why = err && (err.name || err.message) ? `${err.name || 'Error'}${err.message ? ': ' + err.message : ''}` : 'unknown reason';
+      showError(`Could not read "${file.name}" (${why}). Try "Open JSON file" above instead of dragging, or copy the file to a normal folder first.`);
+      return;
+    }
+    try {
+      showReport(text, file.name);
+      showError('');
+    } catch (err) {
+      showError('Invalid file: ' + err.message);
+    }
   }
   $('fileInput').addEventListener('change', (e) => { loadFile(e.target.files[0]); e.target.value = ''; });
   ['dragenter', 'dragover'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); const d = $('drop'); if (d) d.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => window.addEventListener(ev, (e) => { e.preventDefault(); const d = $('drop'); if (d) d.classList.remove('over'); }));
-  window.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
+  window.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    // files first; some browsers fill items instead of files for a dropped file
+    let file = dt && dt.files && dt.files[0];
+    if (!file && dt && dt.items) {
+      for (const item of dt.items) { if (item.kind === 'file') { file = item.getAsFile(); if (file) break; } }
+    }
+    loadFile(file);
+  });
 
   // ---------- data model ----------
   // findings: { Group: { Category: [ {auditId, audit, severity, elements:[]} ] } } -> flat rows
@@ -343,11 +566,424 @@
     return `data:${mime};base64,${b64}`;
   }
 
+  // ---------- element boxes ----------
+  // A report made with --boxes lists, per step, where every element the audits returned is on the screenshot:
+  // step.element_boxes = [{ selector, htmlSnippet, box: [x, y, width, height] }] in CSS px, step.viewport = the size of the screenshot.
+  const rowKey = (r) => `${r.selector ?? ''}\u0000${r.snippet ?? r.htmlSnippet ?? ''}`;
+  const hasBoxes = (step) => Boolean(step.viewport && step.viewport.width && step.viewport.height && (step.element_boxes || []).length);
+  const isPoint = (b) => b[2] < 4 && b[3] < 4;                  // width 0 or a few pixels: drawn as a small square marker, not as a box
+  const outside = (b, vp) => b[0] > vp.width || b[1] > vp.height || b[0] + b[2] < 0 || b[1] + b[3] < 0;
+  const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  function boxMapOf(step) {
+    if (!step._boxMap) {
+      step._boxMap = new Map();
+      for (const b of step.element_boxes || []) step._boxMap.set(`${b.selector}\u0000${b.htmlSnippet}`, b.box);
+    }
+    return step._boxMap;
+  }
+  const TARGET_ICON = '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>';
+  function svgIcon(inner) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = inner;
+    return svg;
+  }
+
+  // Draws the boxes of this step over the screenshot: the highlighted element, the one under the pointer, and, when asked, all the
+  // rows of the table that is shown. Unlike a box, an element of width 0 or a few pixels gets a small square marker at its position.
+  function drawOverlay() {
+    const host = $('overlay');
+    if (!host) return;
+    hideTip();
+    updateBoxBar();
+    const step = state.data.audit_trail[state.idx];
+    const vp = step.viewport, boxes = boxMapOf(step);
+    const drawn = new Map();
+    const add = (r, cls) => { if (!r) return; const key = rowKey(r); const prev = drawn.get(key); drawn.set(key, { r, cls: new Set([...(prev ? prev.cls : []), cls]) }); };
+    if (state.showAll) state.visibleRows.forEach((r) => add(r, 'all'));
+    add(state.hoverRow, 'hov');
+    add(state.focusRow, 'focus');
+    const nodes = [], byKey = new Map();
+    for (const [key, { r, cls }] of drawn) {
+      const b = boxes.get(key);
+      if (!b || outside(b, vp)) continue;
+      const pct = (v, total) => `${(v / total) * 100}%`;
+      const pos = `left:${pct(b[0], vp.width)};top:${pct(b[1], vp.height)}`;
+      const node = h('button', {
+        type: 'button', tabindex: -1, 'data-sev': r.severity || 'Informative',
+        class: `bx${isPoint(b) ? ' pt' : ''} ${[...cls].join(' ')}`,
+        style: isPoint(b) ? pos : `${pos};width:${pct(b[2], vp.width)};height:${pct(b[3], vp.height)}`,
+        'aria-label': `${r.audit || r.legend || 'Element'}: ${r.selector}. Open its details.`,
+        onmouseenter: (e) => { showTip(e, r, b); rowHover(r, true); },
+        onmousemove: (e) => showTip(e, r, b),
+        onmouseleave: () => { hideTip(); rowHover(r, false); },
+        onclick: (e) => { e.stopPropagation(); hideTip(); state.focusRow = r; state.panelOpen = true; openPath(r); drawOverlay(); markPressed(); const p = $('ipanel'); if (p) p.focus({ preventScroll: true }); },
+      });
+      node._area = b[2] * b[3];
+      nodes.push(node); byKey.set(key, node);
+    }
+    // biggest first, smallest last: a small element is never covered (or made unclickable) by the big box around it; the highlighted one is on top of all
+    nodes.sort((a, b) => (Number(a.classList.contains('focus')) - Number(b.classList.contains('focus'))) || (b._area - a._area));
+    host.replaceChildren(...nodes, ...pathNodes(step));
+    host._nodes = byKey;
+    drawPanel();
+  }
+  // The focus order path: the stops of the Display Focus Order audit that are on the screenshot, in tab order (#1, #2, #4.1 ...), joined by a line.
+  const stopNumber = (r) => { const m = /#(\d+(?:\.\d+)*)/.exec(r.issueText || ''); return m ? m[1] : ''; };
+  const stopOrder = (a, b) => {
+    const x = stopNumber(a).split('.').map(Number), y = stopNumber(b).split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? -1) - (y[i] ?? -1); if (d) return d; }
+    return 0;
+  };
+  // Every stop of the path in tab order: those on the screenshot, and runs of consecutive ones that are not (they get an arrow at the edge, on the side they are on).
+  const SIDE_ARROW = { down: '↓', up: '↑', right: '→', left: '←' };
+  const SIDE_WORD = { down: 'below', up: 'above', right: 'to the right of', left: 'to the left of' };
+  function pathItems(step) {
+    if (!state.pathRows) return [];                              // only on the focus order tab: its numbers are the analysis, so they are always drawn
+    const boxes = boxMapOf(step), vp = step.viewport, items = [];
+    let gap = false;
+    for (const r of [...state.pathRows].sort(stopOrder)) {
+      const b = boxes.get(rowKey(r));
+      if (!b) { gap = true; continue; }                         // no position recorded: the line cannot join it
+      const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+      if (!outside(b, vp)) { items.push({ kind: 'stop', r, n: stopNumber(r), cx, cy, gap }); gap = false; continue; }
+      const over = { down: cy - vp.height, up: -cy, right: cx - vp.width, left: -cx };      // how far beyond each edge (negative: not beyond it)
+      const side = Object.keys(over).reduce((best, k) => (over[k] > over[best] ? k : best), 'down');
+      const last = items[items.length - 1];
+      if (last && last.kind === 'edge' && last.side === side && !gap) { last.rows.push(r); last.nums.push(stopNumber(r)); last.xs.push(side === 'down' || side === 'up' ? cx : cy); continue; }
+      items.push({ kind: 'edge', side, rows: [r], nums: [stopNumber(r)], xs: [side === 'down' || side === 'up' ? cx : cy], dist: Math.max(0, Math.round(over[side])), gap });
+      gap = false;
+    }
+    // where the arrow sits along its edge (the middle of the stops it stands for), and no two arrows of one edge on top of each other
+    const along = (side) => (side === 'down' || side === 'up' ? vp.width : vp.height);
+    const minGap = 0.07;
+    for (const side of Object.keys(SIDE_ARROW)) {
+      let prev = -Infinity;
+      for (const it of items.filter((x) => x.kind === 'edge' && x.side === side)) {
+        const mid = it.xs.reduce((p, q) => p + q, 0) / it.xs.length / along(side);
+        it.pos = Math.min(0.97, Math.max(0.03, Math.max(mid, prev + minGap)));
+        prev = it.pos;
+      }
+    }
+    // An arrow must not sit on top of a numbered stop that is near the same edge: slide it along the edge, towards where the line goes next
+    // (the stop after it, or before it for the last one), and the other way if that does not clear it. Sizes are in screen pixels, so the
+    // scale of the image is needed.
+    const shot = $('shot'), scale = shot && shot.clientWidth ? shot.clientWidth / vp.width : 1;
+    const stops = items.filter((x) => x.kind === 'stop');
+    const placed = (it) => {
+      const horizontal = it.side === 'down' || it.side === 'up';
+      it.cx = it.side === 'left' ? 0 : it.side === 'right' ? vp.width : it.pos * vp.width;
+      it.cy = it.side === 'up' ? 0 : it.side === 'down' ? vp.height : it.pos * vp.height;
+      return horizontal;
+    };
+    const clashes = (it, horizontal) => {
+      const label = it.nums.length > 1 ? it.nums[0].length + it.nums[it.nums.length - 1].length + 1 : it.nums[0].length;
+      const pw = (30 + 7 * label) / scale, ph = 34 / scale, r = 14 / scale;          // the arrow (with its margin) and the radius of a stop
+      const x0 = it.side === 'right' ? vp.width - pw : it.side === 'left' ? 0 : it.cx - pw / 2;
+      const y0 = it.side === 'down' ? vp.height - ph : it.side === 'up' ? 0 : it.cy - ph / 2;
+      const w = horizontal ? pw : pw, h2 = ph;
+      return stops.some((p) => p.cx > x0 - r && p.cx < x0 + (horizontal ? w : pw) + r && p.cy > y0 - r && p.cy < y0 + h2 + r);
+    };
+    items.forEach((it, i) => {
+      if (it.kind !== 'edge') return;
+      let horizontal = placed(it);
+      if (!clashes(it, horizontal)) return;
+      const next = items.slice(i + 1).find((x) => x.kind === 'stop') || items.slice(0, i).reverse().find((x) => x.kind === 'stop');
+      const towards = next ? Math.sign((horizontal ? next.cx - it.cx : next.cy - it.cy)) || 1 : 1;
+      const home = it.pos, step = 6 / scale / along(it.side);
+      for (const dir of [towards, -towards]) {
+        it.pos = home;
+        for (let k = 0; k < 120; k++) {
+          it.pos = Math.min(0.97, Math.max(0.03, it.pos + dir * step));
+          horizontal = placed(it);
+          if (!clashes(it, horizontal)) return;
+          if (it.pos <= 0.03 || it.pos >= 0.97) break;
+        }
+      }
+      it.pos = home; placed(it);                                 // nowhere is free: keep the first position
+    });
+    return items;
+  }
+  function pathNodes(step) {
+    const items = pathItems(step), vp = step.viewport;
+    if (!items.length) return [];
+    const nodes = [];
+    // the line: solid between stops that follow each other on the screenshot, dashed wherever it goes through stops that are not on it
+    const runs = [];
+    items.forEach((it, i) => {
+      if (!i) return;
+      const prev = items[i - 1], dashed = prev.kind === 'edge' || it.kind === 'edge' || it.gap;
+      const last = runs[runs.length - 1];
+      if (last && last.dashed === dashed) last.points.push(it);
+      else runs.push({ dashed, points: [prev, it] });
+    });
+    if (runs.length && state.showPath) {                         // the line that joins the stops is optional
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'fpath'); svg.setAttribute('viewBox', `0 0 ${vp.width} ${vp.height}`);
+      svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+      for (const cls of ['under', 'over']) for (const run of runs) {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        line.setAttribute('class', cls + (run.dashed ? ' dash' : '')); line.setAttribute('points', run.points.map((p) => `${p.cx},${p.cy}`).join(' ')); svg.append(line);
+      }
+      nodes.push(svg);
+    }
+    for (const p of items) {
+      if (p.kind === 'stop') {
+        const on = state.focusRow && rowKey(state.focusRow) === rowKey(p.r);
+        const hov = !on && state.hoverRow && rowKey(state.hoverRow) === rowKey(p.r);
+        nodes.push(h('button', {
+          type: 'button', tabindex: -1, class: `fstop${p.r.legend && p.r.legend !== 'Valid Focus' ? ' bad' : ''}${on ? ' on' : ''}${hov ? ' hov' : ''}`,
+          style: `left:${(p.cx / vp.width) * 100}%;top:${(p.cy / vp.height) * 100}%`,
+          title: `Focus stop ${p.n}: ${p.r.selector}. Click to go to its row.`,
+          'aria-label': `Focus stop ${p.n}: ${p.r.selector}. Go to its row in the table.`,
+          onclick: (e) => { e.stopPropagation(); pickFromImage(p.r); },
+        }, p.n));
+        continue;
+      }
+      const label = p.nums.length > 1 ? `${p.nums[0]}–${p.nums[p.nums.length - 1]}` : p.nums[0];
+      const what = p.nums.length > 1 ? `Stops ${label} are` : `Stop ${label} is`;
+      const bad = p.rows.some((r) => r.legend && r.legend !== 'Valid Focus');
+      nodes.push(h('button', {
+        type: 'button', tabindex: -1, class: `fedge ${p.side}${bad ? ' bad' : ''}`,
+        style: `left:${(p.cx / vp.width) * 100}%;top:${(p.cy / vp.height) * 100}%`,
+        title: `${what} ${SIDE_WORD[p.side]} the visible area${p.dist ? ` (about ${p.dist.toLocaleString('en-US')} px away)` : ''}, so not on the screenshot. Click to go to the row of #${p.nums[0]}.`,
+        'aria-label': `${what} ${SIDE_WORD[p.side]} the visible area. Go to the row of stop ${p.nums[0]}.`,
+        onclick: (e) => { e.stopPropagation(); pickFromImage(p.rows[0]); },
+      }, h('span', { 'aria-hidden': 'true' }, SIDE_ARROW[p.side]), ' ', label));
+    }
+    return nodes;
+  }
+  function markPressed() {
+    state.trs.forEach((tr) => {
+      const btn = tr.querySelector('button.locate[aria-pressed]'), r = tr._row;
+      const on = Boolean(r && state.focusRow && rowKey(state.focusRow) === rowKey(r));
+      if (btn && r) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      tr.classList.toggle('sel', on);                          // the selected element is marked in the table, on the image and in the panel alike
+    });
+  }
+  const rowEl = (r) => state.trs.find((tr) => tr.isConnected && rowKey(tr._row) === rowKey(r));
+  function rowHover(r, on) { const tr = rowEl(r); if (tr) tr.classList.toggle('hovr', on); }
+  // hover tooltip of a box: severity and audit, the issue, the selector, and what a click does; it follows the pointer
+  function hideTip() { const t = $('btip'); if (t) t.remove(); }
+  function showTip(e, r, b) {
+    if (state.panelOpen && state.focusRow && rowKey(state.focusRow) === rowKey(r)) return;   // its panel is open: no tooltip on top
+    const viewer = document.querySelector('.viewer');
+    if (!viewer) return;
+    let tip = $('btip');
+    if (!tip) { tip = h('div', { id: 'btip', class: 'tip', role: 'tooltip' }); viewer.append(tip); }
+    const key = rowKey(r);
+    if (tip._key !== key) {
+      tip._key = key; tip.dataset.sev = r.severity || 'Informative';
+      const issue = r.issue || r.issueText || '';
+      tip.replaceChildren(
+        h('div', { class: 'tip-h' }, [r.severity, r.audit || r.legend || 'Element'].filter(Boolean).join(' · ')),
+        issue ? h('div', { class: 'tip-i' }, issue.length > 110 ? issue.slice(0, 107) + '…' : issue) : null,
+        h('div', { class: 'tip-s mono' }, r.selector || ''),
+        h('div', { class: 'tip-f' }, `${b[2]}×${b[3]} px · click for details`));
+    }
+    const vr = viewer.getBoundingClientRect(), w = tip.offsetWidth, hh = tip.offsetHeight;
+    let x = e.clientX - vr.left + 14, y = e.clientY - vr.top + 18;
+    if (x + w > vr.width - 8) x = e.clientX - vr.left - w - 14;
+    if (y + hh > vr.height - 8) y = e.clientY - vr.top - hh - 12;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+  }
+  // The info panel of the selected element, over the corner of the screenshot opposite to the box (a box in the right half puts it on the left,
+  // one in the lower half puts it on top: the same rule as the extension). It follows the selection, whoever changed it, and goes with it.
+  const COPY_ICON = '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>';
+  const TABLE_ICON = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>';
+  const UP_ICON = '<path d="M12 19V5M5 12l7-7 7 7"/>';
+  function copyButton(text, what) {
+    const btn = h('button', { type: 'button', class: 'copy', title: `Copy the ${what}`, 'aria-label': `Copy the ${what}`, onclick: () => {
+      try { navigator.clipboard.writeText(text).then(() => { btn.textContent = '✔'; setTimeout(() => btn.replaceChildren(svgIcon(COPY_ICON)), 1500); }, () => {}); } catch { /* no clipboard here */ }
+    } }, svgIcon(COPY_ICON));
+    return btn;
+  }
+  function buildPanel(r) {
+    const info = (state.data.audit_dictionary || {})[r.auditId], i = info && info.info;
+    const snippet = r.snippet ?? r.htmlSnippet ?? '';
+    const more = state.visibleRows.filter((x) => rowKey(x) === rowKey(r)).length - 1;
+    const title = r.audit || r.legend || 'Element';
+    return h('div', { id: 'ipanel', class: 'ipanel', role: 'dialog', tabindex: -1, 'data-sev': r.severity || 'Informative', 'aria-label': `Details: ${title}` },
+      h('div', { class: 'ip-head' }, h('strong', {}, r.severity ? `${r.severity} · ${title}` : title),
+        h('button', { type: 'button', class: 'ip-close', title: 'Close (Esc)', 'aria-label': 'Close the details', onclick: closePanel }, '✕')),
+      h('div', { class: 'ip-body' },
+        r.group ? h('div', { class: 'ip-cat' }, `${r.group} › ${r.category}`) : null,
+        r.issue || r.issueText ? h('div', { class: 'ip-issue' }, r.issue || r.issueText) : null,
+        h('div', { class: 'ip-label' }, 'CSS selector'), h('div', { class: 'ip-code' }, h('div', { class: 'mono' }, r.selector || '—'), copyButton(r.selector || '', 'selector')),
+        h('div', { class: 'ip-label' }, 'HTML snippet'), h('div', { class: 'ip-code' }, h('pre', { class: 'mono' }, snippet || '—'), copyButton(snippet, 'HTML')),
+        i ? [
+          h('div', { class: 'ip-label' }, 'What it highlights'), h('p', {}, decodeEntities(i.what)),
+          h('details', {}, h('summary', {}, "Why it's important"), h('div', {}, decodeEntities(i.why))),
+          i.fix ? h('details', {}, h('summary', {}, 'How to fix'), h('div', {}, decodeEntities(i.fix))) : null,
+          (i.wcag_references || []).length ? h('div', { class: 'ip-wcag' }, wcagLinks(i.wcag_references)) : null,
+        ] : null,
+        more > 0 ? h('div', { class: 'ip-more' }, `${more} more finding${more === 1 ? '' : 's'} on this same element: see the table.`) : null),
+      h('div', { class: 'ip-foot' }, h('button', { type: 'button', class: 'tool', onclick: () => showInTable(r) }, svgIcon(TABLE_ICON), h('span', {}, 'Show in the table'))));
+  }
+  function closePanel() { state.focusRow = null; drawOverlay(); markPressed(); }
+  function drawPanel() {
+    const viewer = document.querySelector('.viewer'), old = $('ipanel'), r = state.focusRow;
+    if (!r) state.panelOpen = false;
+    if (!viewer || !state.panelOpen) { if (old) old.remove(); return; }
+    const key = rowKey(r);
+    const step = state.data.audit_trail[state.idx], b = boxMapOf(step).get(key), shot = $('shot'), vp = step.viewport;
+    if (b && !outside(b, vp) && shot) {                          // an element that is not on the screenshot keeps the corner it had
+      const vr = viewer.getBoundingClientRect(), sr = shot.getBoundingClientRect();
+      const cx = sr.left + ((b[0] + b[2] / 2) / vp.width) * sr.width, cy = sr.top + ((b[1] + b[3] / 2) / vp.height) * sr.height;
+      state.panelSide = { left: cx > vr.left + vr.width / 2, top: cy > vr.top + vr.height / 2 };
+    }
+    const side = state.panelSide || { left: false, top: false };
+    const cls = `ipanel ${side.left ? 'at-left' : 'at-right'} ${side.top ? 'at-top' : 'at-bottom'}`;
+    if (old && old._key === key) { old.className = cls; return; }   // the same element: keep the panel as it is (open sections, scroll)
+    const el = buildPanel(r);
+    el._key = key; el.className = cls;
+    if (old) old.replaceWith(el); else viewer.append(el);
+  }
+  function upButton() {
+    return h('button', { type: 'button', class: 'uptop', title: 'Back to the screenshot, at the top of the report', 'aria-label': 'Back to the screenshot',
+      onclick: (e) => { e.stopPropagation(); const c = $('shotCard'); if (c) c.scrollIntoView({ block: 'start', behavior: smooth() }); } }, svgIcon(UP_ICON));
+  }
+  // the row's button: highlight (or clear) this element on the screenshot, and bring the screenshot into view
+  function locate(r) {
+    state.focusRow = state.focusRow && rowKey(state.focusRow) === rowKey(r) ? null : r;
+    state.panelOpen = false;                                   // the table button only highlights; the panel is opened by clicking a box
+    drawOverlay(); markPressed();
+    if (state.focusRow) revealBox();
+  }
+  // a box clicked on the image: highlight it and show its row
+  function pickFromImage(r) {
+    state.focusRow = r;
+    drawOverlay(); markPressed();
+    showInTable(r);
+  }
+  // scroll the table to the row of this element and flash it
+  function showInTable(r) {
+    openPath(r);                                               // its group, category and audit may be folded
+    const tr = rowEl(r);
+    if (!tr) return;
+    tr.scrollIntoView({ block: 'center', behavior: smooth() });
+    tr.classList.add('flash');
+    setTimeout(() => tr.classList.remove('flash'), 1500);
+    tr.focus({ preventScroll: true });
+  }
+  function hover(r, on) {
+    state.hoverRow = on ? r : null;
+    const host = $('overlay'), node = host && host._nodes && host._nodes.get(rowKey(r));
+    if (state.showAll && node && !state.pathRows) node.classList.toggle('hov', on);   // everything is drawn already: only emphasise it
+    else drawOverlay();
+  }
+  // scroll so the highlighted element is visible: the screenshot card on the page, and the element inside a full-size screenshot
+  function revealBox() {
+    const card = $('shotCard');
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: smooth() });
+    const wrap = document.querySelector('.viewer-wrap'), shot = $('shot'), r = state.focusRow;
+    if (!wrap || !shot || !r) return;
+    const step = state.data.audit_trail[state.idx], b = boxMapOf(step).get(rowKey(r)), vp = step.viewport;
+    if (!b || (wrap.scrollWidth <= wrap.clientWidth && wrap.scrollHeight <= wrap.clientHeight)) return;
+    wrap.scrollTo({ left: (b[0] / vp.width) * shot.clientWidth - wrap.clientWidth / 2, top: (b[1] / vp.height) * shot.clientHeight - wrap.clientHeight / 2, behavior: smooth() });
+  }
+  function locateButton(r, step) {
+    const b = boxMapOf(step).get(rowKey(r));
+    let title = 'Show this element on the screenshot', disabled = false;
+    if (!b) { disabled = true; title = 'No position was recorded for this element at this step'; }
+    else if (outside(b, step.viewport)) { disabled = true; title = 'Outside the screenshot: this element is beyond the visible area of the page at this step'; }
+    else if (isPoint(b)) title = `Show this element on the screenshot (${b[2]}×${b[3]} px: marked with a small square)`;
+    return h('button', {
+      type: 'button', class: 'locate', title, disabled,
+      'aria-label': `${disabled ? 'Cannot show' : 'Show'} ${r.selector} on the screenshot`,
+      'aria-pressed': state.focusRow && rowKey(state.focusRow) === rowKey(r) ? 'true' : 'false',
+      onclick: (e) => { e.stopPropagation(); locate(r); },
+    }, svgIcon(TARGET_ICON));
+  }
+  const BOXES_ICON = '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="8" y="8" width="8" height="8" rx="1"/>';
+  const PATH_ICON = '<circle cx="5" cy="18" r="2.2"/><circle cx="12" cy="11" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M6.7 16.6l4-4M13.7 9.6l3.8-3"/>';
+  // a switch with an icon and a label that changes with its state; onChange(on) draws or clears what it controls
+  function toolSwitch({ icon, onLabel, offLabel, title, isOn, onChange }) {
+    const label = h('span', {}, isOn() ? onLabel : offLabel);
+    const btn = h('button', { type: 'button', class: 'tool', title, 'aria-pressed': isOn() ? 'true' : 'false',
+      onclick: () => { const on = onChange(); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); label.textContent = on ? onLabel : offLabel; } },
+      svgIcon(icon), label);
+    return btn;
+  }
+  function boxBar(step) {
+    const toggle = toolSwitch({
+      icon: BOXES_ICON, onLabel: 'Hide all boxes', offLabel: 'Show all boxes',
+      title: 'Draw a box over the screenshot for every row of the table below, coloured by severity. A small square marks an element of width 0 or only a few pixels.',
+      isOn: () => state.showAll, onChange: () => { state.showAll = !state.showAll; drawOverlay(); return state.showAll; },
+    });
+    return h('div', { class: 'boxbar' }, toggle,
+      h('span', { id: 'boxLegend', role: 'group', 'aria-label': 'Box colours and line styles by severity' }),
+      h('span', { class: 'note', id: 'boxNote' }));
+  }
+  // which filters of the table are on, in words (the boxes follow them)
+  function filterText() {
+    const parts = [];
+    const q = (String(state.tab).startsWith(MAP_PREFIX) ? state.qMap : state.q).trim();   // the focus order list has a search of its own
+    if (q) parts.push(`search "${q}"`);
+    if (state.sev) parts.push(state.sev === 'Issues' ? 'issues only' : `severity ${state.sev}`);
+    return parts.length ? ` (filtered: ${parts.join(', ')})` : '';
+  }
+  // The legend and the note of the bar follow the table: with a search or a severity filter, they count only the rows that are shown
+  function updateBoxBar() {
+    const note = $('boxNote'), legend = $('boxLegend');
+    if (!note || !legend) return;
+    const step = state.data.audit_trail[state.idx], boxes = boxMapOf(step), vp = step.viewport;
+    const first = new Map();                                    // one entry per element: the first (most severe) row of the table
+    state.visibleRows.forEach((r) => { if (!first.has(rowKey(r))) first.set(rowKey(r), r); });
+    const onShot = [...first.entries()].filter(([k]) => { const bx = boxes.get(k); return bx && !outside(bx, vp); });
+    const out = first.size - onShot.length;
+    note.textContent = state.tab === 'resolved' ? 'Resolved elements are no longer on the page, so there is nothing to draw.'
+      : !first.size ? 'Nothing in the table to draw.'
+      : `Boxes of the ${state.tabLabel ? '"' + state.tabLabel + '" ' : ''}table below${filterText()}: ${onShot.length} of ${first.size} elements are on the screenshot${out ? `; the other ${out} lie outside the visible area and cannot be drawn` : ''}. A row's target button shows just one.`;
+    const counts = {};
+    onShot.forEach(([, r]) => { if (r.severity) counts[r.severity] = (counts[r.severity] || 0) + 1; });
+    legend.replaceChildren(...SEVERITIES.filter((sv) => counts[sv]).map((sv) =>
+      h('span', { class: 'lg' }, h('span', { class: 'bxsw', 'data-sev': sv, 'aria-hidden': 'true' }), `${sv} ${counts[sv]}`)));
+  }
   function sevChip(sev, n) { return h('span', { class: `chip sev-${sev}${n === 0 ? ' zero' : ''}` }, n == null ? sev : `${sev} ${n}`); }
 
   // ---------- rendering ----------
+  // The timeline column can be resized: drag the bar, or use the arrow keys (Shift for bigger steps, Home to reset). The width is remembered.
+  const SIDE_DEFAULT = 320, SIDE_MIN = 220, SIDE_KEY = 'wick-ag-lens-viewer-side';
+  const sideMax = () => Math.max(SIDE_MIN, Math.min(760, Math.round(window.innerWidth * 0.6)));
+  let sideWidth = (() => { try { const v = Number(localStorage.getItem(SIDE_KEY)); return v >= SIDE_MIN ? v : SIDE_DEFAULT; } catch { return SIDE_DEFAULT; } })();
+  function setSide(px, save) {
+    sideWidth = Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, px)));
+    app.style.setProperty('--side-w', sideWidth + 'px');
+    const sp = document.querySelector('.splitter');
+    if (sp) { sp.setAttribute('aria-valuenow', String(sideWidth)); sp.setAttribute('aria-valuemax', String(sideMax())); }
+    if (save) { try { localStorage.setItem(SIDE_KEY, String(sideWidth)); } catch { /* not available: the width is only kept for this page */ } }
+  }
+  function buildSplitter() {
+    const sp = h('div', { class: 'splitter', role: 'separator', tabindex: 0, 'aria-orientation': 'vertical',
+      'aria-label': 'Resize the steps timeline', 'aria-valuemin': String(SIDE_MIN), 'aria-valuemax': String(sideMax()), 'aria-valuenow': String(sideWidth),
+      title: 'Drag to resize the steps timeline. Double-click to reset.' });
+    sp.addEventListener('pointerdown', (e) => {
+      sp.setPointerCapture(e.pointerId); sp.classList.add('drag'); document.body.classList.add('resizing');
+      const left = app.getBoundingClientRect().left;
+      const move = (ev) => setSide(ev.clientX - left, false);
+      const up = () => { sp.classList.remove('drag'); document.body.classList.remove('resizing'); sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); setSide(sideWidth, true); };
+      sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+      e.preventDefault();
+    });
+    sp.addEventListener('dblclick', () => setSide(SIDE_DEFAULT, true));
+    sp.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 64 : 16;
+      if (e.key === 'ArrowLeft') setSide(sideWidth - step, true);
+      else if (e.key === 'ArrowRight') setSide(sideWidth + step, true);
+      else if (e.key === 'Home') setSide(SIDE_DEFAULT, true);
+      else return;
+      e.preventDefault();
+    });
+    return sp;
+  }
+  window.addEventListener('resize', () => setSide(sideWidth, false));
+
   function render() {
-    app.replaceChildren(buildSidebar(state.data), h('main', { id: 'main' }));
+    setSide(sideWidth, false);
+    app.replaceChildren(buildSidebar(state.data), buildSplitter(), h('main', { id: 'main' }));
     renderMain();
   }
 
@@ -361,6 +997,9 @@
       h('div', { class: 'summary' }, distinctChips));
 
     const list = h('ol', { class: 'steps' });
+    const times = data.audit_trail.map((st) => st.execution_time_ms).filter((t) => Number.isFinite(t));
+    const slowestMs = times.length > 1 ? Math.max(...times) : 0;   // "slowest" only means something with 2 or more timed steps
+    const fastestMs = times.length > 1 && Math.min(...times) !== slowestMs ? Math.min(...times) : 0;   // and "fastest" only when the steps differ
     data.audit_trail.forEach((step, i) => {
       const d = data.derived.steps[i];
       const active = [...d.added, ...d.persisting];
@@ -387,19 +1026,155 @@
         h('span', {},
           h('div', { class: 'action' }, step.interaction?.action || 'step'),
           h('div', { class: 'sel' }, step.interaction?.selector || ''),
-          h('div', { class: 'chips' }, chips), delta, info))));
+          h('div', { class: 'chips' }, chips), delta, info,
+          step.execution_time_ms != null ? timeBlock(step.execution_time_ms, slowestMs, fastestMs) : null))));
     });
 
     return h('aside', { 'aria-label': 'Timeline of steps' }, summary, h('h2', {}, 'Steps timeline'), list);
   }
 
-  function selectStep(i) {
+  // The audit time of one step in the timeline: icon + text, and a bar sized against the slowest step of the report
+  function timeBlock(ms, slowestMs, fastestMs) {
+    const slowest = slowestMs > 0 && ms === slowestMs;
+    const fastest = fastestMs > 0 && ms === fastestMs && !slowest;
+    const pct = slowestMs > 0 ? Math.max(3, Math.round((ms / slowestMs) * 100)) : 100;
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('width', '14'); icon.setAttribute('height', '14'); icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none'); icon.setAttribute('stroke', 'currentColor'); icon.setAttribute('stroke-width', '2');
+    icon.setAttribute('stroke-linecap', 'round'); icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>';
+    return h('div', { class: `time${slowest ? ' slowest' : ''}${fastest ? ' fastest' : ''}`, title: AUDIT_TIME_TIP },
+      h('div', { class: 'label' }, icon, `Audits ran in ${ms} ms`, slowest ? h('span', { class: 'tag' }, 'slowest') : null, fastest ? h('span', { class: 'tag' }, 'fastest') : null),
+      h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${pct}%` })));
+  }
+
+  // shown on the step's card and in the steps timeline
+  const AUDIT_TIME_TIP = 'Time spent running the audits once the page was considered stable. It does not include page load or waiting for the page to settle.';
+
+  function selectStep(i, keepReturn) {
+    if (!keepReturn) state.returnTo = null;
     state.idx = Math.max(0, Math.min(state.data.audit_trail.length - 1, i));
-    state.expanded.clear();
+    state.expanded.clear(); state.tree.clear();
+    state.focusRow = null; state.hoverRow = null; state.panelOpen = false;   // the boxes belong to the step they were measured in
     document.querySelectorAll('.step').forEach((b) => b.setAttribute('aria-current', Number(b.dataset.i) === state.idx ? 'true' : 'false'));
     renderMain();
     const cur = document.querySelector('.step[aria-current="true"]');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ---------- resolved findings: where they were ----------
+  const HISTORY_ICON = '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>';
+  const stepNoOf = (i) => state.data.derived.steps[i].stepNo;
+  // the step before this one is the last where a resolved finding was on the page: the row it had there, the tab it was in, its box
+  function lastSeenOf(r) {
+    const idx = state.idx - 1;
+    if (idx < 0 || !r.key) return null;
+    const d = state.data.derived.steps[idx];
+    let tabId = 'new', prevRow = d.added.find((x) => x.key === r.key);
+    if (!prevRow) { tabId = 'persist'; prevRow = d.persisting.find((x) => x.key === r.key); }
+    if (!prevRow) return null;
+    const step = state.data.audit_trail[idx];
+    return { idx, tabId, prevRow, step, box: hasBoxes(step) ? boxMapOf(step).get(rowKey(prevRow)) || null : null };
+  }
+  // go to that step, on the tab and row where the finding was, with its element highlighted; a bar offers the way back
+  function goBack(r) {
+    const info = lastSeenOf(r);
+    if (!info) return;
+    state.tab = info.tabId; state.q = ''; state.qMap = ''; state.sev = '';     // nothing may hide the row
+    state.returnTo = { from: state.idx, target: info.idx };
+    selectStep(info.idx, true);
+    pickFromImage(info.prevRow);                              // highlights the element and flashes its row
+    revealBox();
+  }
+  function backFromGoBack() {
+    const rt = state.returnTo;
+    if (!rt) return;
+    state.tab = 'resolved';
+    selectStep(rt.from);
+  }
+  function returnBar() {
+    const rt = state.returnTo;
+    if (!rt || rt.target !== state.idx) return null;
+    return h('div', { class: 'returnbar', role: 'status' },
+      h('span', {}, `You are at step ${stepNoOf(rt.target)}, the last step where that element was on the page. It was resolved at step ${stepNoOf(rt.from)}.`),
+      h('button', { type: 'button', class: 'tool', onclick: backFromGoBack }, svgIcon('<path d="M19 12H5M11 6l-6 6 6 6"/>'), `Back to step ${stepNoOf(rt.from)}`));
+  }
+  // A picture of where an element is, made from the screenshot and the box the report already has (nothing is captured again): a crop of the
+  // screenshot of `step` around the element, with the element marked; when the element was outside the screenshot, the whole screenshot with an
+  // arrow on the edge it was beyond. `row` is the row as that step knows it. onClick says what a click on the picture does.
+  function snapshotView(step, stepIdx, row, severity, when, onClick, clickText) {
+    const src = imageSrc(step.screenshot_base64), vp = step.viewport;
+    if (!src || !hasBoxes(step)) return null;
+    const W = 360, H = 170, box = boxMapOf(step).get(rowKey(row));
+    const tail = ` Click the picture ${clickText}.`;
+    if (!box) return h('div', { class: 'lastseen-cap lastseen-note' }, `${when} Its position was not recorded at that step, so there is no picture of it.`);
+    const label = `${when} Click to ${clickText}.`;
+    if (outside(box, vp)) {
+      // Not on the screenshot: show the edge of the screenshot nearest to it, and a striped area for what lies beyond the edge, with the
+      // element dashed where it would be when it is close enough to fall in the window, and a label with the distance.
+      const [bx, by, bw, bh] = box, cx = bx + bw / 2, cy = by + bh / 2;
+      const over = { down: cy - vp.height, up: -cy, right: cx - vp.width, left: -cx };
+      const side = Object.keys(over).reduce((best, k) => (over[k] > over[best] ? k : best), 'down');
+      const far = Math.max(0, Math.round(over[side]));
+      let rw = Math.max(bw + 120, 200), rh = (rw * H) / W;
+      if (rh < bh + 80) { rh = bh + 80; rw = (rh * W) / H; }
+      if (rw > vp.width) { rw = vp.width; rh = (rw * H) / W; }
+      if (rh > vp.height) { rh = vp.height; rw = (rh * W) / H; }
+      const scale = W / rw;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+      // along the edge: centred on the element; across it: the window reaches only a little beyond the edge (the rest is the screenshot)
+      const x0 = side === 'right' ? vp.width - rw * 0.8 : side === 'left' ? -rw * 0.2 : clamp(cx - rw / 2, 0, vp.width - rw);
+      const y0 = side === 'down' ? vp.height - rh * 0.8 : side === 'up' ? -rh * 0.2 : clamp(cy - rh / 2, 0, vp.height - rh);
+      const px = (v, o) => (v - o) * scale;
+      const zone = side === 'down' ? { left: 0, top: px(vp.height, y0), width: W, height: H - px(vp.height, y0) }
+        : side === 'up' ? { left: 0, top: 0, width: W, height: px(0, y0) }
+        : side === 'right' ? { left: px(vp.width, x0), top: 0, width: W - px(vp.width, x0), height: H }
+        : { left: 0, top: 0, width: px(0, x0), height: H };
+      const kids = [h('img', { src, alt: '', style: `left:${-x0 * scale}px;top:${-y0 * scale}px;width:${vp.width * scale}px` })];
+      const inWindow = bx < x0 + rw && bx + bw > x0 && by < y0 + rh && by + bh > y0;
+      if (inWindow) {
+        const point = isPoint(box);
+        const pos = `left:${px(point ? cx : bx, x0)}px;top:${px(point ? cy : by, y0)}px`;
+        kids.push(h('span', { class: `bx${point ? ' pt' : ''}`, 'data-sev': severity || 'Informative', style: point ? pos : `${pos};width:${bw * scale}px;height:${bh * scale}px;border-style:dashed;background:transparent` }));
+      }
+      const alongEdge = side === 'down' || side === 'up';        // the label sits at the start of the striped area, out of the way of the dashed box
+      kids.push(h('span', { class: `beyond-label${alongEdge ? ' start' : ''}`, 'data-sev': severity || 'Informative', style: alongEdge ? `left:6px;top:${zone.top + zone.height / 2}px` : `left:${zone.left + zone.width / 2}px;top:${zone.top + zone.height / 2}px` }, `${SIDE_ARROW[side]} ${far ? far.toLocaleString('en-US') + ' px ' : ''}${SIDE_WORD[side].replace(' of', '')}`));
+      return h('div', {},
+        h('div', { class: 'thumb static', style: `width:${W}px;height:${H}px`, role: 'img', 'aria-label': `The edge of the screenshot of step ${stepNoOf(stepIdx)}. The element is ${far ? 'about ' + far + ' px ' : ''}${SIDE_WORD[side]} the visible area.` }, kids),
+        h('div', { class: 'lastseen-cap lastseen-note' }, `${when} The element is ${SIDE_WORD[side].replace(' of', '')} the visible area${far ? ` (about ${far.toLocaleString('en-US')} px)` : ''}, so it is not on the screenshot. The striped area is beyond its edge${inWindow ? ', and the dashed box is where the element is' : ''}.`));
+    }
+    const [bx, by, bw, bh] = box, cx = bx + bw / 2, cy = by + bh / 2;
+    let rw = Math.max(bw + 120, 200), rh = (rw * H) / W;
+    if (rh < bh + 80) { rh = bh + 80; rw = (rh * W) / H; }
+    if (rw > vp.width) { rw = vp.width; rh = (rw * H) / W; }
+    if (rh > vp.height) { rh = vp.height; rw = (rh * W) / H; }
+    const scale = W / rw;
+    const x0 = Math.max(0, Math.min(cx - rw / 2, vp.width - rw)), y0 = Math.max(0, Math.min(cy - rh / 2, vp.height - rh));
+    const point = isPoint(box);
+    const pos = `left:${(point ? cx - x0 : bx - x0) * scale}px;top:${(point ? cy - y0 : by - y0) * scale}px`;
+    const mark = h('span', { class: `bx${point ? ' pt' : ''}`, 'data-sev': severity || 'Informative', style: point ? pos : `${pos};width:${bw * scale}px;height:${bh * scale}px` });
+    return h('div', {},
+      h('button', { type: 'button', class: 'thumb', style: `width:${W}px;height:${H}px`, title: label, 'aria-label': `The element on the screenshot of step ${stepNoOf(stepIdx)}. ${label}`, onclick: onClick },
+        h('img', { src, alt: '', style: `left:${-x0 * scale}px;top:${-y0 * scale}px;width:${vp.width * scale}px` }), mark),
+      h('div', { class: 'lastseen-cap' }, `${when}${tail}`));
+  }
+  // a resolved finding: how it was at the step where it was last on the page
+  function lastSeenThumb(r) {
+    const info = lastSeenOf(r);
+    if (!info) return null;
+    return snapshotView(info.step, info.idx, info.prevRow, r.severity, `Last seen at step ${stepNoOf(info.idx)}, resolved at step ${stepNoOf(state.idx)}.`, () => goBack(r), 'to go to that step');
+  }
+  // any other row: where it is on the screenshot of this step
+  function currentThumb(r) {
+    const step = state.data.audit_trail[state.idx];
+    return snapshotView(step, state.idx, r, r.severity, `On the screenshot of step ${stepNoOf(state.idx)}.`,
+      () => { state.focusRow = r; drawOverlay(); markPressed(); revealBox(); }, 'to show it on the large screenshot');
+  }
+  function goBackButton(r) {
+    const info = lastSeenOf(r);
+    const title = info ? `Go to step ${stepNoOf(info.idx)}, where this element was last on the page${info.box && !outside(info.box, info.step.viewport) ? '' : ' (its position on the screenshot is not available)'}` : 'The step where it was last seen is not available';
+    return h('button', { type: 'button', class: 'locate goback', title, disabled: !info, 'aria-label': `${info ? 'Go to step ' + stepNoOf(info.idx) + ', where' : 'Cannot go to the step where'} ${r.selector} was last on the page`,
+      onclick: (e) => { e.stopPropagation(); goBack(r); } }, svgIcon(HISTORY_ICON));
   }
 
   function availableTabs(d) {
@@ -436,21 +1211,27 @@
       h('span', { class: 'note' }, `· plus ${infoCount(d.added) + infoCount(d.persisting)} informative notes`));
 
     const src = imageSrc(step.screenshot_base64);
+    // the report stores an identical screenshot once: say so when this step shows the same image as the step before
+    const prevShot = state.idx > 0 ? state.data.audit_trail[state.idx - 1].screenshot_base64 : null;
+    const sameShot = Boolean(src && prevShot && prevShot === step.screenshot_base64);
     const img = src ? h('img', {
       src, alt: `Screenshot for step ${d.stepNo}: ${step.interaction?.action || ''}`,
       onclick: (e) => e.currentTarget.classList.toggle('full'), title: 'Click to toggle full size',
     }) : h('div', { class: 'noimg' }, 'No screenshot for this step.');
 
-    const viewer = h('section', { class: 'card' },
+    const boxesOn = Boolean(src && hasBoxes(step));
+    const shot = boxesOn ? h('div', { class: 'shot', id: 'shot' }, img, h('div', { class: 'overlay', id: 'overlay' })) : img;
+
+    const viewer = h('section', { class: 'card', id: 'shotCard' },
       h('div', { class: 'head' },
         h('h3', {}, `Step ${d.stepNo} · ${step.interaction?.action || ''}`),
         h('span', { class: 'mono' }, step.interaction?.selector || ''),
-        step.execution_time_ms != null ? h('span', {
-          class: 'chip', title: 'Time spent running the audits once the page was considered stable. It does not include page load or waiting for the page to settle.',
-        }, `Audits ran in ${step.execution_time_ms} ms`) : null),
+        step.execution_time_ms != null ? h('span', { class: 'chip', title: AUDIT_TIME_TIP }, `Audits ran in ${step.execution_time_ms} ms`) : null),
       step.url ? h('div', { class: 'head url' }, step.url) : null,
       banner,
-      h('div', { class: 'viewer' }, h('div', { class: 'viewer-wrap' }, img)));
+      sameShot ? h('div', { class: 'sameshot', title: 'The report keeps one copy of an identical screenshot' }, `Same screenshot as step ${d.stepNo - 1}: the page did not change visually.`) : null,
+      boxesOn ? boxBar(step) : null,
+      h('div', { class: 'viewer' }, h('div', { class: 'viewer-wrap' }, shot)));
 
     const tabs = availableTabs(d);
     if (!tabs.some((t) => t.id === state.tab)) state.tab = 'new';
@@ -461,21 +1242,22 @@
       return h('button', {
         class: `tab ${t.cls}`, type: 'button', role: 'tab', 'aria-selected': state.tab === t.id ? 'true' : 'false',
         title: t.desc,
-        onclick: () => { state.tab = t.id; state.expanded.clear(); renderMain(); },
+        onclick: () => { state.tab = t.id; state.expanded.clear(); state.tree.clear(); state.focusRow = null; state.hoverRow = null; renderMain(); },
       }, t.label, h('span', { class: 'count' }, count, info ? h('small', {}, ` +${info} info`) : null));
     }));
 
-    main.replaceChildren(viewer, h('section', { class: 'card', id: 'tableCard' }, tabBar, h('div', { id: 'tabBody' })));
+    main.replaceChildren(...[returnBar()].filter(Boolean), viewer, h('section', { class: 'card', id: 'tableCard' }, tabBar, h('div', { id: 'tabBody' })));
     renderTabBody(tabs.find((t) => t.id === state.tab));
   }
 
   function filterRows(tab) {
-    const q = state.q.trim().toLowerCase();
+    const q = (tab.map ? state.qMap : state.q).trim().toLowerCase();
     return tab.rows.filter((r) => {
       if (!tab.map && state.sev) {
         if (state.sev === 'Issues' ? !isIssue(r.severity) : r.severity !== state.sev) return false;
       }
-      return !q || [r.audit, r.category, r.group, r.selector ?? '', r.snippet ?? r.htmlSnippet ?? '', r.issue ?? r.issueText ?? '', r.legend ?? '']
+      // the findings are searched by their labels (group, category, audit), not by their content; the focus order list has no such labels, so it is searched by what it shows
+      return !q || (tab.map ? [r.selector ?? '', r.issueText ?? '', r.legend ?? ''] : [r.group, r.category, r.audit])
         .join('\n').toLowerCase().includes(q);
     });
   }
@@ -483,19 +1265,51 @@
   function renderTabBody(tab) {
     const body = $('tabBody');
     const search = h('input', {
-      type: 'search', placeholder: 'Search audit, selector, snippet…', value: state.q, 'aria-label': 'Search',
-      oninput: (e) => { state.q = e.target.value; refreshTable(tab); },
+      type: 'search', placeholder: tab.map ? 'Search selector, order, status…' : 'Search group, category or audit…', value: tab.map ? state.qMap : state.q, 'aria-label': 'Search',
+      oninput: (e) => { if (tab.map) state.qMap = e.target.value; else state.q = e.target.value; state.tree.clear(); refreshTable(tab); },
     });
     const controls = [search];
     if (!tab.map) {
       const sc = sevCounts(tab.rows);
       controls.push(h('select', {
         'aria-label': 'Filter by severity',
-        onchange: (e) => { state.sev = e.target.value; refreshTable(tab); },
+        onchange: (e) => { state.sev = e.target.value; state.tree.clear(); refreshTable(tab); },
       },
         h('option', { value: '', selected: state.sev === '' }, `All severities (${tab.rows.length})`),
         h('option', { value: 'Issues', selected: state.sev === 'Issues' }, `Issues only (${issueCount(tab.rows)})`),
         SEVERITIES.map((s) => h('option', { value: s, selected: state.sev === s }, `${s} (${sc[s] || 0})`))));
+    }
+    if (!tab.map) {
+      const seg = (id, label, title) => h('button', { type: 'button', title, 'aria-pressed': state.view === id ? 'true' : 'false',
+        onclick: () => { state.view = id; state.expanded.clear(); renderTabBody(tab); } }, label);
+      controls.push(h('span', { class: 'seg', role: 'group', 'aria-label': 'How the findings are listed' },
+        seg('tree', 'Tree', 'Group, category and audit, as in the extension: the violations first, the informative notes last'),
+        seg('list', 'List', 'One flat list, the most serious first')));
+      if (state.view === 'tree') {
+        controls.push(h('button', { type: 'button', class: 'ghost', onclick: () => foldAll(true) }, 'Expand all'),
+          h('button', { type: 'button', class: 'ghost', onclick: () => foldAll(false) }, 'Collapse all'));
+      }
+    }
+    const step = state.data.audit_trail[state.idx];
+    if (tab.map && tab.map.id === 'focus_order') {
+      if ($('overlay') && hasBoxes(step)) {
+        controls.push(toolSwitch({
+          icon: PATH_ICON, onLabel: 'Hide focus path', offLabel: 'Show focus path',
+          title: 'Join the numbered stops with a line, in tab order, as the extension does. The numbers are always shown; click one to go to its row.',
+          isOn: () => state.showPath,
+          onChange: () => {
+            state.showPath = !state.showPath;
+            drawOverlay();
+            if (state.showPath) { const card = $('shotCard'); if (card) card.scrollIntoView({ block: 'nearest', behavior: smooth() }); }
+            return state.showPath;
+          },
+        }));
+        const boxes = boxMapOf(step), onShot = tab.rows.filter((r) => { const bx = boxes.get(rowKey(r)); return bx && !outside(bx, step.viewport); }).length;
+        const out = tab.rows.length - onShot;
+        controls.push(h('span', { class: 'note' }, `${onShot} of ${tab.rows.length} stops are on the screenshot${out ? `; the other ${out} lie outside the visible area: they are shown as an arrow at the edge (with the path on, the line to them is dashed) and cannot be highlighted` : ''}.`));
+      } else {
+        controls.push(h('span', { class: 'note' }, 'To see the focus order numbers on the screenshot, run the audit with -s --boxes.'));
+      }
     }
     controls.push(h('span', { class: 'count-info', id: 'countInfo' }));
     body.replaceChildren(
@@ -507,47 +1321,144 @@
 
   function refreshTable(tab) {
     const rows = filterRows(tab);
+    state.tabLabel = tab.label;
+    state.curTab = tab; state.curRows = rows;
+    state.pathRows = tab.map && tab.map.id === 'focus_order' ? tab.rows : null;
+    state.visibleRows = tab.id === 'resolved' ? [] : rows;   // the rows a "show all boxes" draws (a resolved element is no longer on the page)
     $('countInfo').textContent = rows.length === tab.rows.length ? `${rows.length} items` : `${rows.length} of ${tab.rows.length} items`;
-    $('tableHost').replaceChildren(buildTable(tab, rows));
+    rebuild();
+    drawOverlay();
+  }
+  function rebuild() { $('tableHost').replaceChildren(buildTable(state.curTab, state.curRows)); }
+
+  // ---- the tree: group (Violations & Warnings first, Informative last), category in the order of the extension, audit (most serious first)
+  const CATEGORY_ORDER = ['Structure & Document', 'Images & Media', 'Links & Navigation', 'Forms & Controls', 'Keyboard Navigation', 'ARIA Roles (Identity)',
+    'ARIA Names (Errors)', 'ARIA Names & Relationships', 'ARIA States (Errors)', 'ARIA States (Conditions)', 'Visual & Contrast'];
+  const isInfoGroup = (g) => /^informative/i.test(g || '');
+  function treeOf(rows) {
+    const dict = Object.keys(state.data.audit_dictionary || {});
+    const groups = new Map();
+    for (const r of rows) {
+      const g = groups.get(r.group) || groups.set(r.group, new Map()).get(r.group);
+      const c = g.get(r.category) || g.set(r.category, new Map()).get(r.category);
+      (c.get(r.auditId) || c.set(r.auditId, { id: '', kind: 'audit', name: r.audit, auditId: r.auditId, sev: r.severity, rows: [] }).get(r.auditId)).rows.push(r);
+    }
+    const pos = (id) => { const i = dict.indexOf(id); return i < 0 ? 9999 : i; };
+    const catPos = (c) => { const i = CATEGORY_ORDER.indexOf(c); return i < 0 ? 999 : i; };
+    const sum = (children) => children.flatMap((n) => n.rows);
+    return [...groups].sort((a, b) => Number(isInfoGroup(a[0])) - Number(isInfoGroup(b[0]))).map(([gname, cats]) => {
+      const children = [...cats].sort((a, b) => catPos(a[0]) - catPos(b[0])).map(([cname, auds]) => {
+        const kids = [...auds.values()].sort((a, b) => ((SEV_RANK[a.sev] ?? 99) - (SEV_RANK[b.sev] ?? 99)) || (pos(a.auditId) - pos(b.auditId)));
+        kids.forEach((a) => { a.id = `a:${gname}|${cname}|${a.auditId}`; });
+        return { id: `c:${gname}|${cname}`, kind: 'cat', name: cname, children: kids, rows: sum(kids) };
+      });
+      return { id: `g:${gname}`, kind: 'group', name: gname, info: isInfoGroup(gname), children, rows: sum(children) };
+    });
+  }
+  const filterActive = () => Boolean(state.q.trim() || state.sev);
+  // folded or not: what the user chose, else open (the informative group is folded, and so are the audits of a long list), and everything open while a filter is on
+  function nodeOpen(n, issueRows) {
+    if (state.tree.has(n.id)) return state.tree.get(n.id);
+    if (filterActive()) return true;
+    if (n.kind === 'group') return !n.info;
+    if (n.kind === 'audit') return issueRows <= 40;
+    return true;
+  }
+  const walk = (nodes, fn) => nodes.forEach((n) => { fn(n); if (n.children) walk(n.children, fn); });
+  function foldAll(open) {
+    walk(treeOf(state.curRows), (n) => state.tree.set(n.id, open));
+    rebuild();
+  }
+  // make the row of this element visible: open its group, category and audit
+  function openPath(r) {
+    if (state.view !== 'tree' || !state.curTab || state.curTab.map) return;
+    const ids = [`g:${r.group}`, `c:${r.group}|${r.category}`, `a:${r.group}|${r.category}|${r.auditId}`];
+    if (ids.every((id) => state.tree.get(id) === true) || rowEl(r)) return;
+    ids.forEach((id) => state.tree.set(id, true));
+    rebuild(); markPressed();
   }
 
   function buildTable(tab, rows) {
+    state.trs = [];
     if (!rows.length) {
       return h('div', { class: 'empty' }, tab.rows.length ? 'Nothing matches the current filter.' : 'Nothing to show here for this step.');
     }
     const dict = state.data.audit_dictionary || {};
     const isMap = !!tab.map;
+    const tree = !isMap && state.view === 'tree';
     const sinceLabel = tab.id === 'persist' ? 'On page since' : tab.id === 'resolved' ? 'Was on page since' : null;
     const showHistory = tab.id === 'new';
 
-    const cols = isMap ? ['Order', 'Status', 'Selector'] : ['Severity', 'Audit', 'Category', 'Issue', 'Selector'];
+    const cols = isMap ? ['Order', 'Status', 'Selector'] : tree ? ['Severity', 'Issue', 'Selector'] : ['Severity', 'Audit', 'Category', 'Issue', 'Selector'];
     if (sinceLabel) cols.push(sinceLabel);
     if (showHistory) cols.push('History');
+    const step = state.data.audit_trail[state.idx];
+    const withBoxes = tab.id !== 'resolved' && Boolean($('overlay')) && hasBoxes(step);   // a report made with --boxes, and a screenshot to draw on
+    if (withBoxes) cols.unshift(h('span', { class: 'sr' }, 'Show on the screenshot'));
+    const withBack = tab.id === 'resolved';                       // a resolved finding can be looked at in the step where it was last on the page
+    if (withBack) cols.unshift(h('span', { class: 'sr' }, 'Go to the step where it was last seen'));
+    cols.unshift(h('span', { class: 'sr' }, 'Back to the screenshot'));
 
     const tbody = h('tbody');
-    rows.forEach((r, i) => {
+    let refocus = null;
+    function toggle(i) {
+      state.expanded.has(i) ? state.expanded.delete(i) : state.expanded.add(i);
+      rebuild();
+    }
+    function rowEls(r, i, newAudit) {
       const open = state.expanded.has(i);
       const cells = isMap
         ? [h('td', { class: 'mono' }, r.issueText || ''), h('td', {}, r.legend || ''), h('td', { class: 'sel mono' }, r.selector || '')]
+        : tree ? [h('td', {}, sevChip(r.severity)), h('td', { class: 'mono' }, r.issue || ''), h('td', { class: 'sel mono' }, r.selector || '')]
         : [h('td', {}, sevChip(r.severity)), h('td', {}, r.audit), h('td', { class: 'cat' }, `${r.group} › ${r.category}`),
            h('td', { class: 'mono' }, r.issue || ''), h('td', { class: 'sel mono' }, r.selector || '')];
+      if (withBoxes) cells.unshift(h('td', { class: 'loc' }, locateButton(r, step)));
+      if (withBack) cells.unshift(h('td', { class: 'loc' }, goBackButton(r)));
+      cells.unshift(h('td', { class: 'loc' }, upButton()));
       if (sinceLabel) cells.push(h('td', { class: 'since' }, sinceText(r)));
       if (showHistory) cells.push(h('td', { class: 'since' }, r.reappeared
         ? [h('span', { class: 'chip re' }, '⟲ Reappeared'), h('div', { class: 'hist' }, `Earlier: ${pastText(r)}`)]
         : 'First time'));
-
-      // thick divider when a different audit starts (not for the focus-order map: one audit only)
-      const newAudit = !isMap && i > 0 && r.auditId !== rows[i - 1].auditId;
-      tbody.append(h('tr', {
-        class: `row${newAudit ? ' audit-start' : ''}`, tabindex: 0, 'aria-expanded': open ? 'true' : 'false',
+      const tr = h('tr', {
+        class: `row${newAudit ? ' audit-start' : ''}${state.focusRow && rowKey(state.focusRow) === rowKey(r) && tab.id !== 'resolved' ? ' sel' : ''}`, tabindex: 0, 'aria-expanded': open ? 'true' : 'false',
         onclick: () => toggle(i),
+        onmouseenter: withBoxes ? () => hover(r, true) : null,
+        onmouseleave: withBoxes ? () => hover(r, false) : null,
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(i); } },
-      }, cells));
-      if (open) tbody.append(detailRow(r, isMap, dict[r.auditId], cols.length));
-    });
-    function toggle(i) {
-      state.expanded.has(i) ? state.expanded.delete(i) : state.expanded.add(i);
-      $('tableHost').replaceChildren(buildTable(tab, rows));
+      }, cells);
+      tr._row = r; state.trs.push(tr);
+      tbody.append(tr);
+      if (open) tbody.append(detailRow(r, isMap, dict[r.auditId], cols.length, tab));
+    }
+
+    if (!tree) {
+      rows.forEach((r, i) => rowEls(r, i, !isMap && i > 0 && r.auditId !== rows[i - 1].auditId));   // thick divider when a different audit starts
+    } else {
+      const index = new Map(rows.map((r, i) => [r, i]));
+      const nodes = treeOf(rows);
+      const issueRows = rows.filter((r) => isIssue(r.severity)).length;
+      const header = (n, depth) => {
+        const open = nodeOpen(n, issueRows), sc = sevCounts(n.rows);
+        const btn = h('button', { type: 'button', class: 'nodebtn', 'aria-expanded': open ? 'true' : 'false',
+          onclick: () => { state.tree.set(n.id, !open); refocus = n.id; rebuild(); const b = state.nodeBtn.get(n.id); if (b) b.focus({ preventScroll: true }); } },
+          h('span', { class: 'caret', 'aria-hidden': 'true' }, '▶'), h('span', { class: 'nm' }, n.name),
+          h('span', { class: 'n' }, `${n.rows.length} element${n.rows.length === 1 ? '' : 's'}`),
+          h('span', { class: 'chips' }, SEVERITIES.filter((sv) => sc[sv]).map((sv) => sevChip(sv, sc[sv]))));
+        state.nodeBtn.set(n.id, btn);
+        tbody.append(h('tr', { class: `node ${n.kind}` }, h('td', { colspan: cols.length }, btn)));
+        return open;
+      };
+      state.nodeBtn = new Map();
+      for (const g of nodes) {
+        if (!header(g)) continue;
+        for (const c of g.children) {
+          if (!header(c)) continue;
+          for (const a of c.children) {
+            if (!header(a)) continue;
+            a.rows.forEach((r) => rowEls(r, index.get(r), false));
+          }
+        }
+      }
     }
     return h('table', {}, h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col' }, c)))), tbody);
   }
@@ -566,12 +1477,15 @@
     return out;
   }
 
-  function detailRow(r, isMap, info, span) {
+  function lastSeenRow(r) { const t = lastSeenThumb(r); return t ? [h('dt', {}, 'Last seen'), h('dd', {}, t)] : null; }
+  function onScreenRow(r) { const t = currentThumb(r); return t ? [h('dt', {}, 'On the screenshot'), h('dd', {}, t)] : null; }
+  function detailRow(r, isMap, info, span, tab) {
     const i = info && info.info;
     const snippet = isMap ? r.htmlSnippet : r.snippet;
     const dl = h('dl', {},
       h('dt', {}, 'Selector'), h('dd', { class: 'mono' }, r.selector || '—'),
       h('dt', {}, 'HTML'), h('dd', {}, h('pre', { class: 'mono' }, snippet || '—')),
+      tab ? (tab.id === 'resolved' ? lastSeenRow(r) : onScreenRow(r)) : null,
       r.legend && !isMap ? [h('dt', {}, 'Legend'), h('dd', {}, r.legend)] : null,
       !isMap && (r.past || []).length ? [h('dt', {}, 'History'), h('dd', {}, `Previously on the page at ${pastText(r)}, resolved, then back.`)] : null,
       i ? [
@@ -587,7 +1501,8 @@
   // ---------- keyboard: Up/Down move between steps ----------
   window.addEventListener('keydown', (e) => {
     if (!state.data || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); selectStep(state.idx + 1); }
+    if (e.key === 'Escape' && state.focusRow) { state.focusRow = null; drawOverlay(); markPressed(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); selectStep(state.idx + 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); selectStep(state.idx - 1); }
   });
 })();

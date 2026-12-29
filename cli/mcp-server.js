@@ -4,22 +4,40 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import fs from "fs";
 import path from "path";
-import { WICKScanner } from "./scanner.js";
+import { WICKScanner, DEFAULT_SCREENSHOT_QUALITY } from "./scanner.js";
 import catalog from "./audit-catalog.cjs";
 import summary from "./report-summary.cjs";
 
 const SUMMARY_HINT = "Snippets, issue text and the fix for one audit: get_audit_trail with auditId.";
-const summaryOnlySchema = z.boolean().optional().describe("If true, reply with a short text view of this step (every new finding with its audit id, severity, element count and all selectors; resolved findings by id) instead of the full JSON. The full data stays in the session: get it with get_audit_trail (outputFile, auditId or summary).");
+const fullSchema = z.boolean().optional().describe("If true, reply with the full JSON of this step instead of the short text view. Expensive in tokens: leave it out unless you need the raw data in the conversation. By default the reply is a short text view of this step (every new finding with its audit id, severity, element count and all selectors; resolved findings by id). The full data stays in the session: get it with get_audit_trail (outputFile, auditId or summary).");
+const includeBoxesSchema = z.boolean().optional().describe("If true (and includeScreenshot is true too; without a screenshot it has no effect), also record where every element the audits return is on the screenshot: x, y, width, height in CSS pixels, so the report viewer can highlight it. Off by default. It only shows in the full JSON ('boxes' of each step), and in the saved file.");
+const summaryOnlySchema = z.boolean().optional().describe("Deprecated, kept so existing prompts keep working: the short text view is now the default. summaryOnly: false is the same as full: true.");
 
-// An id that does not exist would run nothing and report "no issues", which looks like a pass: reject it instead
-function assertKnownAudits(ids) {
-  const unknown = catalog.unknownIds(ids || []);
-  if (unknown.length) throw new Error(catalog.unknownIdsMessage(unknown, "Call the list_audits tool to get the valid ids."));
+// The short text view is the default reply. The raw JSON is sent only on request (full: true, or the old summaryOnly: false)
+const wantsFull = (args) => args.full === true || args.summaryOnly === false;
+
+// A mistake in the arguments (unknown id, pattern that matches nothing, missing baseline...). The reply is the message
+// alone: a stack trace would only cost the model tokens. Unexpected errors keep their stack, to be debuggable.
+class UsageError extends Error {}
+
+function errorReply(tool, error) {
+  const detail = error instanceof UsageError ? error.message : `${error.message}\n${error.stack}`;
+  return { content: [{ type: "text", text: `Error executing ${tool}: ${detail}` }], isError: true };
+}
+
+// Audit lists take exact ids, globs (v-*) and exclusions (!i-focus-order): resolve one to the exact ids.
+// An id that does not exist would run nothing and report "no issues", which looks like a pass: reject it instead.
+function resolveRequestedAudits(list) {
+  try {
+    return catalog.resolveAuditSelection(list || []);
+  } catch (err) {
+    throw new UsageError(`${err.message} Call the list_audits tool to see the valid ids.`);
+  }
 }
 
 const server = new McpServer({
   name: "wick-ag-lens-mcp",
-  version: "3.1.0",
+  version: "4.0.0",
 });
 
 // Maintain a single active scanner instance for the AI's session
@@ -45,25 +63,27 @@ server.tool(
     authState: z.string().optional().describe("Optional path to an existing Playwright storageState JSON file (cookies/localStorage) from agent-browser or Playwright. It is loaded, never written."),
     saveAuthState: z.string().optional().describe("Optional path to WRITE the session to after a successful login (requires a login method: authScript, loginUrl + authSteps, or loginUrl + user/pass). Reuse the file later through authState, with no login. The file holds live session cookies: keep it out of version control."),
     // Audit scope & WCAG filters
-    requestedAudits: z.array(z.string()).optional().describe("Optional list of specific audit IDs to run (e.g., ['i-focus-order', 'v-heading-errors']). Get the valid ids from the list_audits tool; an unknown id is rejected."),
+    requestedAudits: z.array(z.string()).optional().describe("Optional list of audits to run: exact ids, globs and exclusions (e.g., ['i-focus-order', 'v-heading-errors'], ['v-*'] for every violation audit, ['*', '!i-focus-order'] for everything but the focus order; a list that starts with a '!' entry means everything except those). '*' matches any characters, '?' one; entries apply left to right. Omit it to run all audits. Get the valid ids from the list_audits tool; an unknown id, or a pattern that matches nothing, is rejected."),
     wcagVersions: z.array(z.string()).optional().describe("Optional WCAG versions to filter by (e.g., ['2.0', '2.1', '2.2'])."),
     wcagLevels: z.array(z.string()).optional().describe("Optional WCAG levels to filter by (e.g., ['A', 'AA', 'AAA'])."),
     // Viewport, screenshots & SPA timing
     includeScreenshot: z.boolean().optional().describe("If true, includes a Base64 JPEG screenshot of the rendered page."),
-    screenshotQuality: z.number().min(1).max(100).optional().describe("JPEG screenshot quality from 1 to 100 (defaults to 70)."),
+    screenshotQuality: z.number().min(1).max(100).optional().describe(`JPEG screenshot quality from 1 to 100 (defaults to ${DEFAULT_SCREENSHOT_QUALITY}).`),
     viewportWidth: z.number().optional().describe("Viewport width in pixels (defaults to 1280)."),
     viewportHeight: z.number().optional().describe("Viewport height in pixels (defaults to 800)."),
     waitMs: z.number().optional().describe("Optional pause duration in milliseconds after load for SPA hydration."),
     waitForSelector: z.string().optional().describe("Optional CSS selector to wait for before running the baseline audit."),
+    includeBoxes: includeBoxesSchema,
+    full: fullSchema,
     summaryOnly: summaryOnlySchema
   },
   async (args) => {
     try {
-      assertKnownAudits(args.requestedAudits);
+      const requestedAudits = resolveRequestedAudits(args.requestedAudits);
       const hasLogin = Boolean(args.authScript) ||
         Boolean(args.loginUrl && ((args.authSteps && args.authSteps.length > 0) || (args.user && args.pass)));
       if (args.saveAuthState && !hasLogin) {
-        throw new Error("saveAuthState needs a login to save: pass authScript, loginUrl + authSteps, or loginUrl + user + pass.");
+        throw new UsageError("saveAuthState needs a login to save: pass authScript, loginUrl + authSteps, or loginUrl + user + pass.");
       }
 
       if (activeScanner) {
@@ -109,7 +129,8 @@ server.tool(
 
       // 2. Scope Filters & Hydration Timing
       const filters = {
-        requestedAudits: args.requestedAudits || [],
+        includeBoxes: Boolean(args.includeBoxes && args.includeScreenshot),
+        requestedAudits,
         wcagVersions: args.wcagVersions ? args.wcagVersions.map(v => v.toUpperCase()) : [],
         wcagLevels: args.wcagLevels ? args.wcagLevels.map(l => l.toUpperCase()) : []
       };
@@ -120,31 +141,28 @@ server.tool(
       };
 
       // 3. Execute Baseline Audit
-      await activeScanner.runBaseline(
+      const baselineStep = await activeScanner.runBaseline(   // the step as the audit built it (selectors on every element), for the short view
         args.url, 
         filters, 
         args.includeScreenshot || false,
         timingOpts,
-        args.screenshotQuality ?? 70
+        args.screenshotQuality ?? DEFAULT_SCREENSHOT_QUALITY
       );
 
       const trail = activeScanner.getAuditTrail();
       if (authStateResult) trail.auth_state = authStateResult; // additive: only present when saveAuthState was requested
 
-      if (args.summaryOnly) {
-        const lines = [summary.formatStep(trail.audit_trail[trail.audit_trail.length - 1]), "", SUMMARY_HINT];
+      if (!wantsFull(args)) {
+        const lines = [summary.formatStep(baselineStep), "", SUMMARY_HINT];
         if (authStateResult) lines.unshift(`Auth state: ${JSON.stringify(authStateResult)}`);
         return { content: [{ type: "text", text: lines.join("\n") }] };
       }
 
       return {
-        content: [{ type: "text", text: JSON.stringify(trail, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(trail) }],
       };
     } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error executing audit_baseline: ${error.message}\n${error.stack}` }],
-        isError: true,
-      };
+      return errorReply("audit_baseline", error);
     }
   }
 );
@@ -156,19 +174,21 @@ server.tool(
     action: z.enum(["click", "fill", "select", "press", "hover", "wait"]).describe("The interaction type to execute."),
     target: z.string().optional().describe("The CSS selector of the target element (or milliseconds if action is 'wait', or 'active' for global key presses)."),
     value: z.string().optional().describe("The text to fill, option value to select, or keyboard key to press (e.g., 'Enter', 'Tab', 'Escape')."),
-    requestedAudits: z.array(z.string()).optional().describe("Optional list of audit IDs to run (see list_audits); an unknown id is rejected."),
+    requestedAudits: z.array(z.string()).optional().describe("Optional list of audits to run: exact ids, globs and exclusions (e.g., ['v-*'], ['*', '!i-focus-order']; see list_audits). An unknown id, or a pattern that matches nothing, is rejected."),
     wcagVersions: z.array(z.string()).optional(),
     wcagLevels: z.array(z.string()).optional(),
     includeScreenshot: z.boolean().optional(),
-    screenshotQuality: z.number().min(1).max(100).optional().describe("JPEG screenshot quality from 1 to 100 (defaults to 70)."),
+    screenshotQuality: z.number().min(1).max(100).optional().describe(`JPEG screenshot quality from 1 to 100 (defaults to ${DEFAULT_SCREENSHOT_QUALITY}).`),
+    includeBoxes: includeBoxesSchema,
+    full: fullSchema,
     summaryOnly: summaryOnlySchema
   },
   async (args) => {
     try {
       if (!activeScanner) {
-        throw new Error("No active baseline found. Please run 'audit_baseline' first.");
+        throw new UsageError("No active baseline found. Please run 'audit_baseline' first.");
       }
-      assertKnownAudits(args.requestedAudits);
+      const requestedAudits = resolveRequestedAudits(args.requestedAudits);
 
       const step = {
         action: args.action,
@@ -177,7 +197,8 @@ server.tool(
       };
 
       const filters = {
-        requestedAudits: args.requestedAudits || [],
+        includeBoxes: Boolean(args.includeBoxes && args.includeScreenshot),
+        requestedAudits,
         wcagVersions: args.wcagVersions ? args.wcagVersions.map(v => v.toUpperCase()) : [],
         wcagLevels: args.wcagLevels ? args.wcagLevels.map(l => l.toUpperCase()) : []
       };
@@ -186,21 +207,18 @@ server.tool(
         step, 
         filters, 
         args.includeScreenshot || false,
-        args.screenshotQuality ?? 70
+        args.screenshotQuality ?? DEFAULT_SCREENSHOT_QUALITY
       );
 
-      if (args.summaryOnly) {
+      if (!wantsFull(args)) {
         return { content: [{ type: "text", text: [summary.formatStep(diffLog), "", SUMMARY_HINT].join("\n") }] };
       }
 
       return {
-        content: [{ type: "text", text: JSON.stringify(diffLog, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(activeScanner.encodeStep(diffLog)) }],
       };
     } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error executing interact_and_diff: ${error.message}\n${error.stack}` }],
-        isError: true,
-      };
+      return errorReply("interact_and_diff", error);
     }
   }
 );
@@ -209,45 +227,46 @@ server.tool(
   "list_audits",
   "Lists the audit ids this server can run (id, name, category, severity, WCAG level), so you can pass them as requestedAudits without guessing. Use ids to look up a few; details adds what each audit checks, why it matters and how to fix it.",
   {
-    ids: z.array(z.string()).optional().describe("Only these audit ids. Omit for all of them."),
+    ids: z.array(z.string()).optional().describe("Only these audits: exact ids, globs and exclusions, the same syntax as requestedAudits (e.g., ['v-*', '!v-generic-link']). Omit for all of them."),
     details: z.boolean().optional().describe("Also return what, why and fix for each audit (larger reply).")
   },
   async (args) => {
     try {
-      assertKnownAudits(args.ids);
-      const audits = catalog.listAudits({ ids: args.ids || [], details: Boolean(args.details) });
+      const audits = catalog.listAudits({ ids: resolveRequestedAudits(args.ids), details: Boolean(args.details) });
       return {
-        content: [{ type: "text", text: JSON.stringify({ count: audits.length, audits }, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify({ count: audits.length, audits }) }],
       };
     } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error executing list_audits: ${error.message}` }],
-        isError: true,
-      };
+      return errorReply("list_audits", error);
     }
   }
 );
 
 server.tool(
   "get_audit_trail",
-  "Returns the full chronological Action-State timeline log with global metadata, focus order state maps, and health scores. With outputFile, the full log is written to that file and the reply is only a short confirmation with the health scores: use it to keep the report without loading it into the conversation. With summary, the reply is a short text view of every step (all new findings with their selectors). With auditId, the reply is every element of that one audit (selector, HTML snippet, issue) and how to fix it.",
+  "Reports on the whole session (the chronological Action-State timeline with global metadata, focus order state maps, and health scores). By default the reply is a short text view of every step (all new findings with their selectors). With auditId, the reply is every element of that one audit (selector, HTML snippet, issue) and how to fix it. With outputFile, the full log is written to that file and the reply is only a short confirmation with the health scores: use it to keep the report without loading it into the conversation. With full, the reply is the whole JSON log: very large, avoid it unless you need the raw data in the conversation.",
   {
+    full: z.boolean().optional().describe("If true, reply with the full JSON log of the session instead of the short text view. Very large for a long journey: prefer outputFile (saves it to a file) or auditId (one audit in detail)."),
     outputFile: z.string().optional().describe("Optional path to WRITE the full audit trail JSON to (parent folders are created, an existing file is replaced). The reply is then a short confirmation { output_file: { saved, path, bytes, steps }, global_summary } instead of the whole log, so the report costs no tokens. Read details later from the file."),
-    summary: z.boolean().optional().describe("If true, reply with a short text view of the whole journey instead of the full JSON: per step, every new finding with its audit id, severity, element count and all selectors. Can be combined with outputFile."),
-    auditId: z.string().optional().describe("One audit id, or several separated by commas. Reply with every element of these audits across the steps (selector, HTML snippet, issue text) plus what it means and how to fix it. Can be combined with outputFile.")
+    summary: z.boolean().optional().describe("The short text view of the whole journey (per step, every new finding with its audit id, severity, element count and all selectors). It is the default reply; pass it together with outputFile to also get the view after the file is saved. summary: false is the same as full: true."),
+    auditId: z.string().optional().describe("One audit id, or several separated by commas; globs and ! exclusions work too, like requestedAudits (e.g. 'v-*,!v-generic-link'; a pattern leaves out audits with no findings). Reply with every element of these audits across the steps (selector, HTML snippet, issue text) plus what it means and how to fix it. Can be combined with outputFile.")
   },
   async (args) => {
     try {
       if (!activeScanner) {
-        throw new Error("No active scan session found.");
+        throw new UsageError("No active scan session found.");
       }
 
       const trail = activeScanner.getAuditTrail();
-      const auditIds = args && args.auditId ? args.auditId.split(",").map((s) => s.trim()).filter(Boolean) : [];
-      assertKnownAudits(auditIds);
-      const textView = auditIds.length
-        ? auditIds.map((id) => summary.formatAuditDetails(trail, id)).join("\n\n" + "-".repeat(60) + "\n\n")
-        : (args && args.summary ? summary.formatSummary(trail, { hint: SUMMARY_HINT }) : null);
+      // auditId takes exact ids, globs and ! exclusions (like requestedAudits); a pattern leaves out audits with no findings
+      const auditEntries = args && args.auditId ? args.auditId.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      resolveRequestedAudits(auditEntries);   // reject a typo before anything is written
+      // The short text view is the default reply. The whole JSON is sent only on request (full: true, or the old summary: false)
+      const wantsRaw = Boolean(args && (args.full === true || args.summary === false));
+      const wantsSummary = Boolean(args && args.summary) || (!wantsRaw && !(args && args.outputFile));
+      const textView = auditEntries.length
+        ? summary.formatAuditSelection(trail, auditEntries)
+        : (wantsSummary && !wantsRaw ? summary.formatSummary(trail, { hint: SUMMARY_HINT }) : null);
       if (args && args.outputFile) {
         const resolved = path.resolve(args.outputFile);
         const text = JSON.stringify(trail);
@@ -264,13 +283,10 @@ server.tool(
       if (textView) return { content: [{ type: "text", text: textView }] };
 
       return {
-        content: [{ type: "text", text: JSON.stringify(trail, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(trail) }],
       };
     } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error executing get_audit_trail: ${error.message}\n${error.stack}` }],
-        isError: true,
-      };
+      return errorReply("get_audit_trail", error);
     }
   }
 );

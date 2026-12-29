@@ -23,15 +23,15 @@ async function runMcp(scenario, target, { loginArgs, steps = scenario.steps } = 
   const client = await connectMcp();
   try {
     const login = loginArgs ?? (target.login ? { loginUrl: target.login.url, user: target.login.user, pass: target.login.pass } : {});
-    const base = await callTool(client, 'audit_baseline', { url: target.url, requestedAudits: scenario.audits, ...login });
+    const base = await callTool(client, 'audit_baseline', { url: target.url, requestedAudits: scenario.audits, ...login, full: true });
     expect(base.isError, base.text).toBe(false);
     const perCall = [base.json.audit_trail[0]];
     for (const s of toMcpSteps(steps)) {
-      const res = await callTool(client, 'interact_and_diff', { ...s, requestedAudits: scenario.audits });   // filters go on EVERY call
+      const res = await callTool(client, 'interact_and_diff', { ...s, requestedAudits: scenario.audits, full: true });   // filters go on EVERY call; full: the raw JSON (the default reply is a short text view)
       expect(res.isError, res.text).toBe(false);
       perCall.push(res.json);
     }
-    const report = (await callTool(client, 'get_audit_trail', {})).json;
+    const report = (await callTool(client, 'get_audit_trail', { full: true })).json;
     perCall.forEach((returned, i) => {
       const listed = report.audit_trail[i];
       expect(returned.step).toBe(listed.step);

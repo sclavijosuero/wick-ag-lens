@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Resolved finding demo</title>
+  <!-- An empty button at a known position (a finding at step 1) that the "Fix it" button removes (resolved at step 2), to test jumping back to the
+       step where a resolved finding was last on the page and the picture of where it was (tests/regression/viewer.spec.js). -->
+  <style>
+    html, body { margin: 0; padding: 0; }
+    .at { position: absolute; display: block; margin: 0; padding: 0; border: 0; }
+    #gone { left: 150px; top: 90px; width: 80px; height: 30px; background: #ddd; }
+    #fix { left: 20px; top: 20px; width: 100px; height: 32px; }
+  </style>
+</head>
+<body>
+  <button id="fix" class="at" type="button">Fix it</button>
+  <button id="gone" class="at" type="button"></button>
+  <script>document.getElementById('fix').addEventListener('click', () => document.getElementById('gone').remove());</script>
+</body>
+</html>

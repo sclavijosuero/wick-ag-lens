@@ -14,7 +14,7 @@ It runs the **same 57 heuristic rulesets as the Chrome extension**, across the s
 3. [Step Actions & Keyboard Reference](#step-actions--keyboard-reference)
 4. [CLI Usage Examples](#cli-usage-examples)
 5. [Authentication Strategies (5 Methods)](#authentication-strategies-5-methods)
-6. [Viewing CLI Screenshots](#viewing-cli-screenshots)
+6. [Screenshots and Element Boxes](#screenshots-and-element-boxes)
 7. [Handling Enterprise Firewalls & Cookie Banners](#handling-enterprise-firewalls--cookie-banners)
 8. [MCP Server & AI Agent Integration](#mcp-server--ai-agent-integration)
 9. [AI Agent Skill Setup (`SKILL.md`)](#ai-agent-skill-setup-skillmd)
@@ -87,7 +87,7 @@ The WICK MCP server has no help command: your AI client shows each tool's descri
 
 You can pass several arguments to customize the run:
 
-* `--audits <list>`: Comma-separated list of specific audit IDs to run (e.g., `v-doc-title,v-empty-links`). If omitted, all available audits (both **Violations & Warnings** and **Informative & Structure**) are evaluated by default. An id that does not exist is rejected with an error (and "did you mean" suggestions) instead of running nothing. List every id with `npx wick-ag-lens audits`, or see the [Audit Reference](#audit-reference-every-audit-id).
+* `--audits <list>`: Comma-separated list of the audits to run. Each entry is an exact id (`v-doc-title`), a glob (`v-*` = every violation audit) or an exclusion with a leading `!` (`!i-focus-order`). See [Choosing Which Audits Run](#choosing-which-audits-run) for the rules and many examples. If omitted, all available audits (both **Violations & Warnings** and **Informative & Structure**) are evaluated by default. An id that does not exist, or a pattern that matches no audit, is rejected with an error (and "did you mean" suggestions) instead of running nothing. List every id with `npx wick-ag-lens audits`, or see the [Audit Reference](#audit-reference-every-audit-id).
 * `--wcag-version <versions>`: Comma-separated list to strictly filter executed audits by WCAG version (e.g., `2.0,2.1,2.2`). If omitted, all supported versions are evaluated by default. Filters apply per rule **and per result type**: for example text contrast reports only the AA failures when `AAA` is not selected, exactly like the extension's checkboxes.
 * `--wcag-level <levels>`: Comma-separated list to strictly filter executed audits by WCAG conformance level (e.g., `A,AA,AAA`). If omitted, all supported levels are evaluated by default.
 
@@ -99,15 +99,89 @@ You do not need the source code to find an id. This prints every audit with its 
 npx wick-ag-lens audits                                 # all audits, grouped by tab
 npx wick-ag-lens audits --id v-empty-buttons --details  # one or a few, with what / why / fix
 npx wick-ag-lens audits --json                          # machine-readable (an array)
+npx wick-ag-lens audits --id 'v-*,!v-generic-link'      # preview what a selection would run (same syntax as --audits)
+```
+
+### Choosing Which Audits Run
+
+You do not have to list every audit you want. Each entry of `--audits` (CLI) or `requestedAudits` (MCP) is one of:
+
+| Entry | Meaning |
+| --- | --- |
+| `v-doc-title` | One exact audit id. |
+| `v-*` | A glob. `*` matches any characters, `?` matches exactly one. |
+| `!i-focus-order` | An **exclusion**: remove what this id or glob matches from the selection so far. |
+
+**The rules**
+
+1. Entries apply **left to right**, on a selection that starts **empty**.
+2. A plain entry adds what it matches. A `!` entry removes what it matches.
+3. If the **first** entry starts with `!`, the selection starts as **every audit** instead. So `!i-focus-order` means "everything except the focus order", exactly like `*,!i-focus-order`.
+4. Ids start with `v-` (**Violations & Warnings** tab) or `i-` (**Informative & Structure** tab), so `v-*` and `i-*` select a whole tab.
+5. Typos fail loudly instead of running nothing: an exact id that does not exist, a glob or `!` entry that matches no audit at all, or a selection that ends up empty is an error, and no browser is started.
+6. Omitting `--audits` still runs everything. The `--wcag-version` and `--wcag-level` filters are applied **on top** of the audits you select.
+
+**Quote the list.** `*` and `!` are special characters in shells. In **bash/zsh** use single quotes (`'v-*,!v-generic-link'`): inside double quotes, bash history expansion turns `!i-focus-order` into an "event not found" error. In **PowerShell** single or double quotes both work. In **cmd.exe** use double quotes.
+
+**Examples** (bash; the MCP form is the same list as a JSON array)
+
+| `--audits` | What runs |
+| --- | --- |
+| `'v-*'` | Only the violations and warnings. No informative audits (no focus order, no heading outline, and so on). |
+| `'i-*'` | Only the informative and structure audits. |
+| `'!i-focus-order'` | Everything except the focus order. No need to list the other audits. |
+| `'*,!i-focus-order'` | The same as above, written explicitly. |
+| `'!i-*'` | Everything except the informative audits (the same as `'v-*'`). |
+| `'!i-focus-order,!i-touch-targets'` | Everything except those two audits. |
+| `'!i-*-order'` | Everything except informative audits whose id ends in `-order` (a glob can be excluded too). |
+| `'v-*,i-focus-order'` | All violations, plus only the focus order from the informative tab. |
+| `'v-*,i-focus-order,i-touch-targets'` | All violations, plus those two informative audits. |
+| `'v-*,!v-generic-link'` | All violations except the generic-link-text check. |
+| `'v-*-link*'` | Every violation audit with `-link` in its id (for example `v-empty-links` and `v-suspicious-links`, but also `v-generic-link`). |
+| `'v-*-link*,!v-generic-link'` | The link audits, minus the generic-link one: `v-empty-links` and `v-suspicious-links`. |
+| `'v-missing-?lt'` | `?` matches one character: this selects `v-missing-alt` only. |
+| `'v-doc-title,v-empty-links'` | Exactly these two audits (the original syntax, unchanged). |
+| `'v-*,!v-*'` | **Error**: the selection ends up empty. |
+| `'x-*'` | **Error**: no audit matches the pattern (ids start with `v-` or `i-`). |
+| a misspelled id | **Error**: unknown id, with a "did you mean" suggestion. |
+
+**Order matters.** `'v-*,!v-generic-link'` removes the audit after adding the violations, so it ends up excluded. `'!v-generic-link,v-*'` removes it first and then `v-*` adds it back, so it **runs**. Put the exclusions after what they remove.
+
+**Preview a selection** without running a page: `npx wick-ag-lens audits --id 'v-*,!v-generic-link'` lists exactly the audits that selection would run (the MCP tool `list_audits` takes the same list in `ids`).
+
+**Real command lines**
+
+```bash
+# CI gate: only violations, only the WCAG 2.1 A/AA ones, no informative audits
+npx wick-ag-lens audit "https://example.com" --audits 'v-*' --wcag-version 2.0,2.1 --wcag-level A,AA
+
+# Everything, but skip the (slow, large) focus-order map
+npx wick-ag-lens audit "https://example.com" --audits '!i-focus-order'
+
+# Violations plus the focus order, over a two-step journey
+npx wick-ag-lens audit "https://example.com" --audits 'v-*,i-focus-order' --step "click::#open-nav"
+```
+
+```powershell
+npx wick-ag-lens audit "https://example.com" --audits 'v-*,!v-generic-link'
+```
+
+MCP equivalents:
+
+```jsonc
+{ "url": "https://example.com", "requestedAudits": ["v-*"] }                        // only violations
+{ "url": "https://example.com", "requestedAudits": ["!i-focus-order"] }             // all but the focus order
+{ "url": "https://example.com", "requestedAudits": ["v-*", "i-focus-order"] }       // violations + focus order
 ```
 
 The WICK MCP server has the same list as the `list_audits` tool, so an AI agent can look ids up without reading any documentation.
 * `-w, --width <pixels>`: Sets the viewport width to test responsive layouts (defaults to `1280`).
 * `-H, --height <pixels>`: Sets the viewport height to test responsive layouts (defaults to `800`).
 * `-s, --screenshot`: Includes a Base64 JPEG screenshot of the rendered page inside the final JSON output.
-- `-q, --screenshot-quality <quality>`: Sets the JPEG screenshot quality on a `1`–`100` scale when `-s` is enabled (defaults to `70`).
+* `--boxes`: **With `-s`.** Also records where every element the audits return is on the screenshot, so the [report viewer](#visual-html-report-viewer) can highlight it. Off by default; without `-s` it has no effect (a line on stderr says so). See [Element boxes](#element-boxes---boxes--includeboxes).
+- `-q, --screenshot-quality <quality>`: Sets the JPEG screenshot quality on a `1`–`100` scale when `-s` is enabled (defaults to `50`: text stays readable and the report is smaller; raise it for sharper images). An image that is identical to the previous step's is stored once, see [`screenshot_table`](#3-element_table-each-page-element-written-once).
 * `--wait-for-selector <selector>`: **Once, before the baseline audit (step 1).** After the page loads, waits until a CSS selector is in the DOM (up to 15 seconds, then the run fails). Use it when the page builds itself after load (a SPA, a late widget), so step 1 audits the finished page. It adds no step to the report. Runs before `--wait-ms` when both are given.
-* `--wait-ms <milliseconds>`: **Once, before the baseline audit (step 1).** After the page has loaded (and after `--wait-for-selector`, if given), pauses for a fixed time so client-side routers and animations can settle. It adds no step to the report. Prefer `--wait-for-selector` when there is an element to wait for; use this when there is not.
+* `--wait-ms <milliseconds>`: **Once, before the baseline audit (step 1).** After the page has loaded (and after `--wait-for-selector`, if given), pauses for a fixed time, on top of the automatic wait for the page to settle ([how it works](#how-the-cli-decides-when-the-page-is-ready-to-audit)). It adds no step to the report. Prefer `--wait-for-selector` when there is an element to wait for; use this when there is not.
 * `--step <step>`: Executable post-baseline interaction step (e.g., `click::#open-modal`, `fill::#email::invalid`). Can be repeated to build a multi-step user journey; each step captures a full accessibility delta diff. To wait **between** actions, use a `wait::` step (see [Waiting: before the baseline or between steps](#waiting-before-the-baseline-or-between-steps)).
 * `--login-url <url>`: URL to navigate to for authentication before running the audit.
 * `-u, --user <user>`: Shorthand username for standard 2-field login forms.
@@ -136,7 +210,7 @@ npx wick-ag-lens summary ./wick-report.json                     # the same summa
 npx wick-ag-lens summary ./wick-report.json --audit v-missing-alt,v-empty-buttons   # snippets, issues and the fix
 ```
 * The **summary** lists, per step: the action, the URL, the page's counts, every **new** finding as `severity  auditId  (count)  selector, selector, ...` (all selectors), and the resolved audits. Violations and warnings only; add `--informative` for structure findings. `--step <n>` limits it to one step; `--json` prints the same data as compact JSON.
-* **`--audit <ids>`** prints, for each audit, every element (selector, HTML snippet, issue text) in every step, then what it checks, why it matters, how to fix it, the WCAG link, and its detection type and limit.
+* **`--audit <ids>`** takes the same list as `audit --audits`: exact ids, globs and `!` exclusions (see [Choosing Which Audits Run](#choosing-which-audits-run)). With a pattern, audits that have no findings in the report are left out, so `--audit 'v-*'` prints only the violation audits that found something. An exact id with no findings still prints a "no findings" line. For each audit it prints every element (selector, HTML snippet, issue text) in every step, then what it checks, why it matters, how to fix it, the WCAG link, and its detection type and limit.
 * An unknown id is rejected with a suggestion, as in `audit --audits`.
 
 ---
@@ -177,10 +251,45 @@ The `press` action accepts standard **W3C `KeyboardEvent.key`** names (case-sens
 | **Use it when** | The page builds itself after load, and the baseline would otherwise audit a half-built page | Something appears after an action (a toast after a search, the password field on the second screen of a login) |
 
 * **Wait for something, not for time.** A selector wait ends as soon as the page is ready; a fixed pause is slow when the page is early and flaky when it is late.
+* These waits are in addition to the automatic wait described in [How the CLI Decides When the Page Is Ready to Audit](#how-the-cli-decides-when-the-page-is-ready-to-audit), which always runs before the baseline and after every step.
 * A baseline taken too early reports problems that later show up as "resolved" or "new" in step 2. If that happens, add a baseline wait rather than a `wait::` step.
 * `--auth-step` can also use `wait::` (for example between the two screens of a login); those waits run before the audit and appear in no report.
 
 ---
+
+### How the CLI Decides When the Page Is Ready to Audit
+
+Audits run on a **settled** page. A click, a fill or a key press starts work in the page (a router renders, a request is sent, a menu animates), and an audit taken a moment too early would report a half-built page, then report the same elements as new or resolved in the next step. So after the page load and after every step, the scanner waits until the page is quiet, and only then audits. This is not the extension's mechanism (the extension has a 750 ms debounce on a long-lived page, see the [main README](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#how-the-systems-handle-fast-sequential-clicks)); the CLI and the MCP server use the following, which needs nothing from the extension.
+
+**What "quiet" means.** The page is settled when, for **1.25 seconds in a row**, both of these are true:
+
+1. **The DOM is not changing.** A `MutationObserver` that the scanner puts in every page and every iframe (before the page's own scripts run, so it survives navigations) records when something relevant last changed: elements added or removed, or one of the attributes `class`, `style`, `hidden`, `disabled`, `inert`, `aria-hidden`, `aria-expanded`, `open`, `data-state` (the same changes the extension reacts to). Text typed into a field is not a change. Every change restarts the 1.25 s.
+2. **No request is in flight.** The scanner counts the page's own requests (documents, scripts, styles, images, fonts, `fetch` and XHR) from the moment they start until they finish or fail. While one is open the page is not settled, and the 1.25 s counts from when the last one finished. Streams that stay open on purpose (server-sent events, WebSockets) are not counted, or they would block the wait for ever.
+
+**How long it can take.** The wait never goes on without limit:
+
+| After | The page is audited at the latest after | If requests are still in flight at that moment |
+| :-- | :-- | :-- |
+| a `--step` (and each `interact_and_diff`) | **2.5 s** | it keeps waiting for them, up to **8 s** |
+| the page load (the baseline, step 1) | **10 s** | it keeps waiting for them, up to **15 s** |
+
+A page that never goes quiet (a ticking clock, an auto-advancing carousel) is audited at that limit, with a line on stderr, `The page was still changing after 2.5s; auditing it as it is.` The same limit applies to a page that is simply slow: use `--wait-for-selector` or a `wait::` step for something you know must appear.
+
+**What a step does, in order.**
+
+1. The action runs (click, fill, select, press, hover, or wait).
+2. The scanner waits for the page to load its document (`domcontentloaded`), then for the page to settle as above. The clock starts when the action has finished.
+3. The audits run on the settled page (a few milliseconds to a few hundred, see `execution_time_ms`). They do not change the page, so they cannot restart the wait.
+4. The delta is recorded, and the next step starts.
+
+**The baseline (step 1)** follows the same idea: it opens the page (up to 45 s for `domcontentloaded`, then up to 8 s for the network to go idle), waits for `--wait-for-selector` and `--wait-ms` if you gave them, scrolls the page once to trigger lazy content, waits for it to settle, scrolls back to the top, and audits.
+
+**What this means in practice.**
+
+* A step that changes nothing (a `wait::300`, a key press that moves nothing) costs about 1.3 to 1.6 s instead of a fixed 2.5 s. A 10-step journey is about 10 to 15 seconds faster than in 3.x.
+* A response that arrives late (an API that takes 1.8 s, then renders) is audited, because the request is in flight. Several changes less than 1.25 s apart are audited together, after the last one.
+* One thing cannot be seen: a render that starts from a bare `setTimeout` later than 1.25 s after the action, with no request and no earlier change. Wait for it with `wait::<selector>`.
+* `execution_time_ms` in each step is only the time the audits took. It does not include any of the waiting above.
 
 ## CLI Usage Examples
 
@@ -200,6 +309,13 @@ The same command in **PowerShell**, which continues lines with a backtick (`` ` 
 ```powershell
 npx wick-ag-lens audit "https://example.com" `
   --audits "v-doc-title,v-missing-alt,v-empty-links,v-unlabeled-inputs"
+```
+
+Instead of listing ids, `--audits` also accepts globs and exclusions, see [Choosing Which Audits Run](#choosing-which-audits-run):
+```bash
+npx wick-ag-lens audit "https://example.com" --audits 'v-*'                    # all violations, no informative audits
+npx wick-ag-lens audit "https://example.com" --audits '!i-focus-order'         # everything except the focus order
+npx wick-ag-lens audit "https://example.com" --audits 'v-*,i-focus-order'      # all violations plus the focus order
 ```
 
 ### 3. Focus Order Mapping & Dynamic Shift Detection (`i-focus-order`)
@@ -753,9 +869,20 @@ A complete, runnable version of these tests (CLI and WICK MCP) runs against a lo
 
 ---
 
-## Viewing CLI Screenshots
+## Screenshots and Element Boxes
 
-When you use the `-s` flag (or `includeScreenshot: true` in WICK MCP), the snapshot is embedded dynamically after every action (baseline, clicks, etc.) directly in the JSON output under the `screenshot_base64` key.
+Two options record what the page looked like at every step. Both are off by default.
+
+| Option | CLI | WICK MCP | What it adds to the report |
+| :--- | :--- | :--- | :--- |
+| Screenshot | `-s` | `includeScreenshot: true` | A JPEG screenshot of the visible viewport after every step. |
+| Element boxes (new in 4.0.0) | `-s --boxes` | `includeScreenshot: true` and `includeBoxes: true` | Where every element the audits return is on that screenshot. It needs the screenshot: without it, `--boxes` has no effect. |
+
+The [report viewer](#visual-html-report-viewer) shows the screenshot of each step, and with boxes it can highlight the elements over it.
+
+### Screenshots (`-s`)
+
+When you use the `-s` flag (or `includeScreenshot: true` in WICK MCP), the snapshot is embedded dynamically after every action (baseline, clicks, etc.) directly in the JSON output. Each distinct image is written once in `screenshot_table`, and the step points to it with `screenshot` (see [the report layout](#3-element_table-each-page-element-written-once)).
 
 It is exported as a **raw Base64 string** (e.g., `/9j/4AA...`) without the HTML Data URI prefix. This raw format is intentional, as multimodal AI agents using the WICK MCP server require clean Base64 data without HTML prefixes to process visual inputs.
 
@@ -763,6 +890,23 @@ To view the image manually:
 1. **In the Browser:** Open a new tab, type `data:image/jpeg;base64,` into the address bar, paste your raw string immediately after it, and hit Enter.
 2. **In HTML Custom Reports:** Prepend the prefix inside an image tag's source attribute: 
    `<img src="data:image/jpeg;base64,[YOUR_RAW_STRING]" alt="Audit Screenshot">`
+
+### Element boxes (`--boxes` / `includeBoxes`)
+
+With `-s`, add `--boxes` (WICK MCP: `includeScreenshot: true` and `includeBoxes: true`) to also record **where each element is on the screenshot**. It is off by default, and it has no effect without a screenshot (the CLI prints a line on stderr). The [report viewer](#visual-html-report-viewer) uses the boxes to draw the elements over the image, with a tooltip and an info panel for each, to show the numbered focus order stops, and to show a picture of the element in every expanded row.
+
+```bash
+npx wick-ag-lens audit "https://example.com" --step "click::#menu" -s --boxes -o report.json
+```
+
+* **Which elements:** every element the audits return at that step, so the findings that persist from earlier steps are included, and so are the focus-order stops. To record fewer, run fewer audits (for example `--audits '!i-focus-order'`).
+* **What is recorded:** `[x, y, width, height]` in CSS pixels of the top page's viewport, the same size as the screenshot (`viewport` says it, normally `1280 × 800`). Elements inside same-origin and cross-origin iframes use the same coordinates (the frame's own offset, border and padding are added).
+* **Zero-size elements keep their position.** An empty link, an image of 0 × 0 px or a collapsed element still has an `x` and a `y`, which is often exactly what the audit is about. The viewer marks a width or height of only a few pixels (both under 4) with a small square instead of a box.
+* **Elements outside the screenshot** (below the fold, or inside a scrolled container) have a box too, but they cannot be drawn: the viewer disables their button and says why. The screenshot is the visible viewport only.
+* **Where it is in the report:** the step has `viewport` and `boxes` (`{ "e12": [x, y, w, h] }`, by `element_table` id), see [the JSON format](#cli--mcp-json-output-format). Read it back with `expandReport()`, which gives `element_boxes: [{ selector, htmlSnippet, box }]`.
+* **Cost:** the boxes are read in the same pass as the audits (one rectangle per element). On a page of about 1,500 audited elements it adds a fraction of the audit time (see the measurements in `tests/benchmark/reports/`), and about 20 bytes per element to the report.
+* **MCP:** `includeBoxes` shows in the full JSON (`full: true`) and in a saved file (`get_audit_trail` with `outputFile`). The default short text view lists no boxes.
+* **In the viewer:** see [Element Boxes on the Screenshot](#element-boxes-on-the-screenshot--s---boxes), [Display Focus Order](#display-focus-order) and [Resolved Findings](#resolved-findings).
 
 ---
 
@@ -836,14 +980,14 @@ Three different things are called "MCP" in this guide. They do different jobs:
 
 From here on, "WICK MCP" always means the first row and "Playwright MCP" the second. **WICK CLI** is this package's command-line tool (`wick-ag-lens audit`, the same audit engine as WICK MCP, run from a shell). In the CLI and authentication sections above, "MCP" next to the CLI also means WICK MCP. `agent-browser` is neither: it is a command-line tool, not an MCP server.
 ### Exposed WICK MCP Tools
-* `audit_baseline`: Authenticates (if configured) and runs a full baseline audit scan on a target URL. Supports (and, like `interact_and_diff`, `summaryOnly`: see below):
+* `audit_baseline`: Authenticates (if configured) and runs a full baseline audit scan on a target URL. Supports (and, like `interact_and_diff`, `full`: see below):
   * **Authentication:** `loginUrl`, shorthand `user`/`pass`, ordered `authSteps` (`[{ action, target, value }]`), `authScript` (custom JS module path), `authState` (path to an existing Playwright/`agent-browser` storageState JSON file; it is only loaded, never written), and `saveAuthState` (path where the session created by the login above is **written**, to be reused later through `authState`; see [Log In Once, Save the Session, Reuse It](#log-in-once-save-the-session-reuse-it-headless)).
-  * **Scope & Filtering:** `requestedAudits`, `wcagVersions`, and `wcagLevels`.
-  * **Viewport & Timing:** `viewportWidth`, `viewportHeight`, `waitMs`, `waitForSelector`, `includeScreenshot` (Base64 JPEG visual context) and `screenshotQuality` (`1`-`100`, defaults to `70`).
-* `interact_and_diff`: Executes a post-baseline interaction (`action`: `"click" | "fill" | "select" | "press" | "hover" | "wait"`, `target`, `value`), waits for the SPA router to settle via the internal double-debounce event, and returns a delta log of `new_findings` and `resolved_findings`. Also supports `requestedAudits`, `wcagVersions`, `wcagLevels`, `includeScreenshot` and `screenshotQuality`.
-* `summaryOnly` (on `audit_baseline` and `interact_and_diff`): reply with a short **text** view of the step instead of JSON: the page counts, every new finding with its severity, audit id, count and all selectors, and the resolved audits. A step that is about 19-100 KB of JSON becomes a few hundred bytes to a few KB. The full data stays in the session for `get_audit_trail`.
-* `list_audits`: Lists the audit ids this server can run, with name, category, severity and WCAG level (`ids` to look up a few, `details` to add what / why / fix). Call it instead of guessing an id: an unknown id in `requestedAudits` is rejected with an error. The full list is about 24 KB, so ask for the ids you need.
-* `get_audit_trail`: Returns the full chronological Action-State timeline log with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary`. With `outputFile` (a path), the full trail is **written to that file** and the reply is only a short confirmation (see [Saving the report to a file, and what it costs in tokens](#saving-the-report-to-a-file-and-what-it-costs-in-tokens)). With `summary: true`, the reply is the text summary of every step (the same as the CLI `summary` command). With `auditId` (one id or several, comma-separated), the reply is every element of those audits (selector, HTML snippet, issue) plus what / why / fix and the detection limit. Both can be combined with `outputFile`.
+  * **Scope & Filtering:** `requestedAudits` (exact ids, globs and `!` exclusions: `["v-*"]`, `["!i-focus-order"]`, `["v-*", "i-focus-order"]`; see [Choosing Which Audits Run](#choosing-which-audits-run)), `wcagVersions`, and `wcagLevels`.
+  * **Viewport & Timing:** `viewportWidth`, `viewportHeight`, `waitMs`, `waitForSelector`, `includeScreenshot` (Base64 JPEG visual context) and `screenshotQuality` (`1`-`100`, defaults to `50`).
+* `interact_and_diff`: Executes a post-baseline interaction (`action`: `"click" | "fill" | "select" | "press" | "hover" | "wait"`, `target`, `value`), waits for the page to settle (the same [settle detector](#how-the-cli-decides-when-the-page-is-ready-to-audit) as the CLI: 1.25 s without DOM changes or requests in flight, at most 2.5 s), and returns a delta log of `new_findings` and `resolved_findings`. Also supports `requestedAudits`, `wcagVersions`, `wcagLevels`, `includeScreenshot` and `screenshotQuality`.
+* **The default reply is a short text view.** `audit_baseline` and `interact_and_diff` reply with the page counts, every new finding with its severity, audit id, count and all selectors, and the resolved audits. A step that is about 19-100 KB of JSON becomes a few hundred bytes to a few KB. The full data stays in the session for `get_audit_trail`. Pass `full: true` (on `audit_baseline`, `interact_and_diff` and `get_audit_trail`) for the raw JSON instead: it is large, so use it only when the agent needs the data itself in the conversation. `summaryOnly` is still accepted so existing prompts keep working (it is the default now, and `summaryOnly: false` means `full: true`).
+* `list_audits`: Lists the audit ids this server can run, with name, category, severity and WCAG level (`ids` to look up a few, `details` to add what / why / fix). `ids` takes the same globs and `!` exclusions as `requestedAudits`, so `["v-*", "!v-generic-link"]` previews exactly what that selection would run. Call it instead of guessing an id: an unknown id, or a pattern that matches nothing, in `requestedAudits` is rejected with an error. The full list is about 17 KB, so ask for the ids you need.
+* `get_audit_trail`: Reports on the whole session. By default the reply is the **text summary** of every step (the same as the CLI `summary` command). With `full: true` it is the full chronological Action-State timeline log as JSON, with `global_summary`, `page_state_maps` (`focus_order`), and `audit_dictionary` (very large on a long journey). With `outputFile` (a path), the full trail is **written to that file** and the reply is only a short confirmation (see [Saving the report to a file, and what it costs in tokens](#saving-the-report-to-a-file-and-what-it-costs-in-tokens)). With `auditId` (one id or several, comma-separated), the reply is every element of those audits (selector, HTML snippet, issue) plus what / why / fix and the detection limit. Both can be combined with `outputFile`.
 
 ### Session Protocol & Reading the Results
 
@@ -851,43 +995,44 @@ The server keeps **one stateful browser session**. Call the tools in this order:
 
 1. **`audit_baseline`: always first.** Opens a fresh browser, authenticates if configured, loads the `url` and runs the baseline audits scan. Calling it again **closes the previous session** and starts a new one.
 2. **`interact_and_diff`: zero or more times.** Each call performs one interaction on the page the baseline opened and audits what changed. Interactions never run concurrently. Calling it before a baseline returns an error (`No active baseline found. Please run 'audit_baseline' first.`).
-3. **`get_audit_trail`: any time after the baseline.** Returns the whole session so far.
+3. **`get_audit_trail`: any time after the baseline.** Reports on the whole session so far.
 
 #### What each tool returns
 
-Every tool replies with a single MCP `content` item of `type: "text"` whose `text` is a **JSON string**, except the text views (`summaryOnly`, `summary`, `auditId`), which are plain text. Parse `content[0].text` to get the object. If something fails, `isError` is `true` and the text is an error message (with a stack trace) instead of JSON, so check `isError` before parsing.
+Every tool replies with a single MCP `content` item of `type: "text"`. By default `audit_baseline`, `interact_and_diff` and `get_audit_trail` reply with a plain-text short view. With `full: true` the `text` is a compact **JSON string** (no indentation): parse `content[0].text` to get the object. `list_audits` and the `outputFile` confirmation are always JSON. If something fails, `isError` is `true` and the text is an error message (with a stack trace) instead of JSON, so check `isError` before parsing.
 
 | Tool | Parsed JSON | Use it for |
 | :--- | :--- | :--- |
-| `audit_baseline` | The **full trail**: `global_summary`, `audit_trail` (one step), `audit_dictionary`, plus `auth_state` (`{ saved, path, cookies, origins }`, only when `saveAuthState` was passed) | The starting state of the page |
-| `interact_and_diff` | **One step object** only: `step`, `interaction`, `url`, `execution_time_ms`, `health_scores`, `new_findings`, `resolved_findings` (+ `page_state_maps`, `screenshot_base64` when requested) | What this interaction broke or fixed. It does **not** repeat earlier steps |
-| `get_audit_trail` | The **full trail** again, with every step so far | The complete session, e.g. to write a report |
-| `get_audit_trail` with `outputFile` | A **short confirmation**: `output_file` (`{ saved, path, bytes, steps }`) and `global_summary`. The full trail goes to the file instead | Keeping the whole report without loading it into the conversation |
-| `audit_baseline` / `interact_and_diff` with `summaryOnly` | **Text**: the step's counts and every new finding with all selectors | Driving a journey step by step with a small context |
-| `get_audit_trail` with `summary` / `auditId` | **Text**: the whole journey's summary, or every element and the fix of the named audits | Writing the remediation without loading the full trail |
+| `audit_baseline`, `interact_and_diff` (default) | **Text**: the step's counts and every new finding with all selectors | Driving a journey step by step with a small context |
+| `get_audit_trail` (default) | **Text**: the whole journey's summary | Seeing every step's findings at once |
+| `get_audit_trail` with `auditId` | **Text**: every element and the fix of the named audits | Writing the remediation without loading the full trail |
+| `get_audit_trail` with `outputFile` | A **short confirmation** (JSON): `output_file` (`{ saved, path, bytes, steps }`) and `global_summary`. The full trail goes to the file instead | Keeping the whole report without loading it into the conversation |
+| `audit_baseline` with `full: true` | The **full trail** as JSON: `global_summary`, `audit_trail` (one step), `audit_dictionary`, plus `auth_state` (`{ saved, path, cookies, origins }`, only when `saveAuthState` was passed) | The raw starting state of the page |
+| `interact_and_diff` with `full: true` | **One step object** only: `step`, `interaction`, `url`, `execution_time_ms`, `health_scores`, `new_findings`, `resolved_findings` (+ `page_state_maps`, `screenshot_base64` when requested). It does **not** repeat earlier steps | The raw data of what this interaction broke or fixed |
+| `get_audit_trail` with `full: true` | The **full trail** as JSON, with every step so far | The complete session as data. Very large: prefer `outputFile` |
 
-The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To choose which audits to run, get the ids from `list_audits` (or the [Audit Reference](#audit-reference-every-audit-id)). To keep an agent's context small, pass `summaryOnly: true`, leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`; then get the snippets and fixes of the audits you report with `get_audit_trail` and `auditId`.
+The full trail has the structure described in [CLI & MCP JSON Output Format](#cli--mcp-json-output-format). Rule descriptions and remediation text live once in `audit_dictionary`: look up a finding's `auditId` there. To choose which audits to run, get the ids from `list_audits` (or the [Audit Reference](#audit-reference-every-audit-id)). To keep an agent's context small, leave `full` off (the default), leave `includeScreenshot` off unless you need it, and filter with `requestedAudits`, `wcagVersions` and `wcagLevels`; then get the snippets and fixes of the audits you report with `get_audit_trail` and `auditId`.
 
 #### Saving the report to a file, and what it costs in tokens
 
-`get_audit_trail` takes an optional `outputFile`: the server writes the full trail (the same JSON it would return) to that path, creates missing folders, replaces an existing file, and replies with a short confirmation. The file is what the [report viewer](#visual-html-report-viewer) opens, and what any later analysis reads. The model does not have to write it out, so **saving costs almost nothing**. What costs tokens is anything that puts the full report in the model's context, or has the model type it.
+`get_audit_trail` takes an optional `outputFile`: the server writes the full trail (the JSON that `full: true` returns) to that path, creates missing folders, replaces an existing file, and replies with a short confirmation. The file is what the [report viewer](#visual-html-report-viewer) opens, and what any later analysis reads. The model does not have to write it out, so **saving costs almost nothing**. What costs tokens is anything that puts the full report in the model's context, or has the model type it.
 
-The sizes below were **measured** on the benchmark shop's 15-step journey (login, then 16 entries) by calling the real server, with no model involved ([`tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)). The **token figures are estimates** (bytes divided by 3 to 4, a rule of thumb for JSON; the real count depends on the model). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
+The sizes below were **measured with the full JSON replies** (`full: true`; before the short view became the default, so the default replies are far smaller) on the benchmark shop's 15-step journey (login, then 16 entries) by calling the real server, with no model involved ([`tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md`](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md)). The **token figures are estimates** (bytes divided by 3 to 4, a rule of thumb for JSON; the real count depends on the model). A smaller page or a shorter journey is proportionally smaller. "Input" is what the model reads, "output" is what it writes.
 
-The key point: **the replies of the individual calls already carry the findings.** The baseline and the 15 step replies add up to about 95K-130K tokens of context, and the full trail (about 430 KB, 108K-144K tokens) repeats the same data. Calling `get_audit_trail` without `outputFile` therefore roughly **doubles** what the report costs in context.
+The key point: **the replies of the individual calls already carry the findings.** The baseline and the 15 step replies add up to about 95K-130K tokens of context, and the full trail (about 430 KB, 108K-144K tokens) repeats the same data. Calling `get_audit_trail` with `full: true` therefore roughly **doubles** what the report costs in context.
 
 | Call | What comes back | Size | Estimated tokens |
 | :-- | :-- | :-- | :-- |
 | `audit_baseline` | One entry plus the rule dictionary. Always returned | about 100 KB | **25K-34K**, and it stays in context for every later call |
 | `interact_and_diff` (15 calls) | One step each. Always returned: it is the per-step feedback the agent needs | 9-40 KB each, about 19 KB on average | **5K-6K on average** (largest 10K-13K), **73K-97K** for the 15 |
-| `get_audit_trail` **without** `outputFile` | The whole trail again, on top of the replies above | about 430 KB | **108K-144K**, and it stays in context for every later call |
+| `get_audit_trail` with `full: true` (and no `outputFile`) | The whole trail again, on top of the replies above | about 430 KB | **108K-144K**, and it stays in context for every later call |
 | `get_audit_trail` **with** `outputFile` | A short confirmation. The trail goes to a file written by the server | about 320 bytes | **80-105** (plus about 25 output tokens for the parameter) |
 | The 4 tool schemas | Part of every request, with or without a saved file | about 6 KB | **1.5K-2.0K on every turn** |
 
 Three more cases:
 
 * **CLI route:** `--output ./wick-report.json` (or the shell redirect) is part of the command, so keeping the file costs nothing extra. The model reads only the summary and the `summary --audit` details it needs, usually a few thousand tokens.
-* **Tier 3 (no terminal):** the save is free, the read is not. With no shell, the agent can read the file back only through a file-reading tool or by calling `get_audit_trail` without `outputFile`, either of which is 108K-144K input tokens. Use `outputFile` when the goal is the file for the viewer or for analysis, not the agent's own written summary.
+* **Tier 3 (no terminal):** the save is free, the read is not. With no shell, the agent can read the file back only through a file-reading tool or by calling `get_audit_trail` with `full: true`, either of which is 108K-144K input tokens. Use `outputFile` when the goal is the file for the viewer or for analysis, not the agent's own written summary.
 * **Do not let the model write the file itself** from what it read. It has to read the report first and then type it back, about 108K-144K output tokens (roughly $1-3 per run), and it can introduce typos. Use `outputFile` or the CLI redirect instead.
 
 In short: **the CLI redirect and `outputFile` are free ways to keep the report. Putting the full report in the model's context, or having the model write it, is what costs tokens.** What each full route costs in tokens and dollars is in [Table 2](#table-2-report-size-tokens-and-cost-by-route) under [How the Skill Routes Tasks](#how-the-skill-routes-tasks).
@@ -905,7 +1050,7 @@ import { createRequire } from 'node:module';
 // Where the installed package keeps its MCP server
 const MCP_SERVER = createRequire(import.meta.url).resolve('wick-ag-lens/mcp-server.js');
 
-// Call a tool and parse the JSON text it returns
+// Call a tool and parse the JSON text it returns (the tools reply with a short text view unless you pass full: true)
 async function call(client, name, args) {
   const res = await client.callTool({ name, arguments: args });
   const text = res.content.find((c) => c.type === 'text')?.text ?? '';
@@ -921,18 +1066,18 @@ test('baseline -> interact_and_diff -> get_audit_trail', async () => {
   try {
     // 1. Baseline: full trail with a single step
     const baseline = await call(client, 'audit_baseline', {
-      url: 'https://example.com/shop', requestedAudits: ['v-empty-buttons'],
+      url: 'https://example.com/shop', requestedAudits: ['v-empty-buttons'], full: true,
     });
     expect(baseline.isError).toBe(false);
     expect(baseline.json.audit_trail).toHaveLength(1);
 
     // 2. Interact: a single step object containing only what this click changed
-    const diff = await call(client, 'interact_and_diff', { action: 'click', target: '#show-more' });
+    const diff = await call(client, 'interact_and_diff', { action: 'click', target: '#show-more', full: true });
     expect(diff.json.step).toBe(2);
     expect(Object.keys(diff.json.new_findings).length).toBeGreaterThan(0);
 
     // 3. Trail: the whole session, with the shared rule dictionary
-    const trail = await call(client, 'get_audit_trail', {});
+    const trail = await call(client, 'get_audit_trail', { full: true });
     expect(trail.json.audit_trail.map((s) => s.step)).toEqual([1, 2]);
     expect(trail.json.audit_dictionary).toHaveProperty('v-empty-buttons');
   } finally {
@@ -1081,7 +1226,7 @@ This section goes in this order: the tiers, the order the skill follows, the ana
 4. **No terminal, Playwright MCP and the WICK MCP:** Tier 3, about 2.5×. Setup: two MCP entries.
 5. **None of these:** the skill says which tool is missing and does not guess.
 
-The WICK MCP tools put every reply in context (about 100K tokens or more on a long journey with the full JSON replies; much less with `summaryOnly`, see [Exposed WICK MCP Tools](#exposed-wick-mcp-tools)), while the CLI writes the report to a file. So the skill does not choose the WICK MCP tools just because they are installed. With a terminal it audits with them (Tier 2 with the WICK MCP tools, about 2.1×) only when it needs each step's findings in order to decide the next action.
+The WICK MCP tools put every reply in context (about 100K tokens or more on a long journey with the full JSON replies, `full: true`; much less with the default short view, see [Exposed WICK MCP Tools](#exposed-wick-mcp-tools)), while the CLI writes the report to a file. So the skill does not choose the WICK MCP tools just because they are installed. With a terminal it audits with them (Tier 2 with the WICK MCP tools, about 2.1×) only when it needs each step's findings in order to decide the next action.
 
 #### The analysis behind the numbers
 
@@ -1133,9 +1278,9 @@ In every route the agent ends by writing the final answer in the skill's format:
 
 Reading the table:
 
-* **The WICK MCP rows above assume the full JSON replies, as measured before `summaryOnly` existed.** With `summaryOnly: true` on every call, the replies carry the same findings as text. Measured on the Tidewell shop (an 8-step purchase journey): the saved report is about 723 KB, and its text summary, which is what `summaryOnly` returns step by step, is about 33 KB (roughly 9K tokens). So the "call replies" part of those rows (about 375-395 KB on the 15-step benchmark) shrinks by about an order of magnitude when the agent uses `summaryOnly`. The dollar figures for MCP routes with `summaryOnly` have not been re-measured with an agent run; treat the rows above as upper bounds.
+* **The WICK MCP rows above assume the full JSON replies (`full: true`), as measured before the short view became the default.** By default the replies carry the same findings as text. Measured on the Tidewell shop (an 8-step purchase journey): the saved report is about 723 KB, and its text summary, which is what the default replies return step by step, is about 33 KB (roughly 9K tokens). So the "call replies" part of those rows (about 375-395 KB on the 15-step benchmark) shrinks by about an order of magnitude with the default replies. The dollar figures for MCP routes with the default replies have not been re-measured with an agent run; treat the rows above as upper bounds.
 * **Saving the report to a file costs nothing extra on any route.** What adds cost is putting the full report in context: the "full report returned into context" rows add about 126K fresh tokens (about $0.34 on Sonnet).
-* **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn. These figures were measured with the full JSON replies, before `summaryOnly` existed (3.1.0); with `summaryOnly` the replies are a few KB per step, so the gap should be smaller, but it has not been measured yet.
+* **The WICK MCP routes cost 2 to 4 times the CLI routes** because the audit findings arrive as tool replies and stay in context for every later turn. These figures were measured with the full JSON replies, before the short view became the default; with the default replies each step is a few KB, so the gap should be smaller, but it has not been measured yet.
 * **Caveats:** the MCP rows were sized on the 15-step journey, so they are probably about 25% high against the 11-point CLI baseline. Their cost is an estimate until an agent runs them. The CLI-only row relies on the guess that scouting is about 40% of a run. Haiku and Opus figures for the Playwright MCP row are scaled from Sonnet.
 * **Sources:** the [skill evaluation](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/skill-eval-2026-11-27.md) (3 runs per model), the [guided benchmark](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/guided-2026-11-25.md) (5 runs per approach, Sonnet) and the [WICK MCP reply sizes](https://github.com/sclavijosuero/wick-ag-lens/blob/main/tests/benchmark/reports/mcp-reply-sizes-2026-11-28.md) (measured with no model).
 
@@ -1272,7 +1417,7 @@ When pairing `wick-ag-lens` with `agent-browser` and Playwright MCP, keep `agent
 
 When executing WICK-AG-Lens programmatically via the Headless CLI or consuming it as an AI agent through the WICK MCP Server, the output is generated as a structured JSON payload. This payload provides a complete historical timeline of the session, tracking the accessibility state across multiple pages, interactions, and DOM mutations.
 
-The root JSON object contains four properties: `timestamp` (when the report was produced), `global_summary`, `audit_trail`, and `audit_dictionary`. When a CLI step failed, it also has `error` (`{ step, stage, interaction, message }`): the steps before the failure are in `audit_trail`, and the exit code is `1`. MCP `audit_baseline` adds `auth_state` when `saveAuthState` was passed.
+The root JSON object contains `report_format` (`2`), `timestamp` (when the report was produced), `global_summary`, `element_table`, `screenshot_table` (only when screenshots were taken), `audit_trail`, and `audit_dictionary`. When a CLI step failed, it also has `error` (`{ step, stage, interaction, message }`): the steps before the failure are in `audit_trail`, and the exit code is `1`. MCP `audit_baseline` adds `auth_state` when `saveAuthState` was passed.
 
 ### 1. `global_summary`
 A high-level rollup of the **active, unresolved issues** remaining on the page at the exact moment the final step concluded (deduplicated so persistent issues across steps are never double-counted).
@@ -1287,7 +1432,40 @@ Each entry's `info` also says how reliable the audit's detection is:
 
 Treat findings from `"pattern"` and `"best-effort"` audits as candidates to confirm, and do not read an empty result from them as proof the page is clean. The same levels appear in the Detection column of the [audit tables](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#audit-library--ruleset) and in the Chrome extension.
 
-### 3. `audit_trail` (The Timeline Steps)
+### 3. `element_table` (each page element, written once)
+A page element that shows up in several steps (every focus-order list repeats all of them) used to be written out in full each time, so most of a report was the same selectors and HTML snippets over and over. Since version 4.0.0 the report keeps each distinct element **once**, here, under an id (`"e12"`), and the findings point to it:
+
+```json
+"element_table": { "e12": { "sel": "html > body > a", "html": "<a href=\"help.html\">See details</a>" } }
+... "elements": [ { "el": "e12", "issue": "#2: <a> (Hidden from AT)", "type": "Focusable in Aria-Hidden" } ]
+```
+
+* `el`: the id of the element: look it up in `element_table` for its `sel` (CSS selector) and `html` (HTML snippet). The same element always has the same id, in the whole report and in the single-step reply of `interact_and_diff` with `full: true`.
+* `issue`: what the audit found on this element (called `issueText` before 4.0.0).
+* `type`: the legend label (called `legend` before 4.0.0).
+
+**Screenshots work the same way (`screenshot_table`).** With `-s`, a step used to carry its own `screenshot_base64`, so two steps where the page did not change (a `wait`, a key press that moves nothing) carried the same 20-80 KB image twice. Now the report has a top-level `screenshot_table` and each step points to its image:
+
+```json
+"screenshot_table": { "s1": "/9j/4AAQSkZJRg...", "s2": "/9j/4AAQSkZJRg..." }
+... { "step": 2, "screenshot": "s1" }, { "step": 3, "screenshot": "s1" }, { "step": 4, "screenshot": "s2" }
+```
+
+* Steps that show the same image share one id, and the image is stored once. Screenshots are taken with CSS animations disabled, so two shots of an unchanged page are byte-identical; a page that really changes (a click, a fill, a focus ring) gets a new image.
+* The report viewer shows the shared image on each of those steps and adds a note "Same screenshot as step N".
+* A run without `-s` has no `screenshot_table` and no `screenshot` keys. `expandReport()` puts `screenshot_base64` back on every step.
+* A short journey that shows it: `click::#open-panel`, `wait::300`, `wait::300`, `fill::#email::jdoe@example.com`, `wait::300` on `samples/steps-demo.html` gives 6 steps but only 3 images, and a file about half the size of the old layout.
+
+Nothing is dropped: it is the same information in about half the space (about 52% smaller on the 8-step Tidewell journey). The `summary` command and the report viewer read the new layout and the old one, so reports saved by 3.1.0 and earlier still open. To read the new layout in your own code, expand it back to the old one:
+
+```js
+const { expandReport } = require("wick-ag-lens/report-format.cjs");
+const report = expandReport(JSON.parse(text));   // elements have selector, htmlSnippet, issueText, legend again
+```
+
+`expandReport` returns a report without `report_format` (the 3.1.0 and earlier layout) unchanged, so the same code reads both.
+
+### 4. `audit_trail` (The Timeline Steps)
 An array of objects representing every state-change in the automated session. Each object in this array is referred to as a "step". 
 
 * **Step 1 is always the Baseline Scan.** It represents the state of the DOM immediately after navigating to the target URL and letting initial hydration finish.
@@ -1298,11 +1476,13 @@ Each step in the `audit_trail` contains:
 * `step`: The integer sequence number.
 * `interaction`: An object detailing the action that triggered the state change (`action`, `selector`, and optional `value`). For Step 1, this defaults to `"navigate" : "Initial Page Load"`.
 * `url`: The active URL of the page when the snapshot was taken (crucial for tracking multi-page SPA routes).
-* `execution_time_ms`: How long the step took to settle and audit.
-* `screenshot_base64`: A raw Base64 JPEG string (JPEG quality `70` by default; set it with `-q` / `screenshotQuality`) of the visual viewport (the key is present **only** when `-s` / `includeScreenshot: true` is passed; without it the key is omitted to keep the JSON small).
+* `execution_time_ms`: How long the audits of the step took (the time between the page being settled and the audits finishing). It does **not** include the wait for the page to settle, the screenshot, or the action itself.
+* `viewport`: `{ width, height }` of the screenshot, only when boxes were recorded (see [Element boxes](#element-boxes---boxes--includeboxes)). The boxes are in these pixels.
+* `boxes`: Only with `--boxes` / `includeBoxes`: `{ "e12": [x, y, width, height] }`, the position of each element that was on the page at this step, by its `element_table` id. This includes the elements of findings that persist from earlier steps (the step's findings only list what is new), so every finding listed in the viewer has a box in the current layout.
+* `screenshot`: The id of this step's screenshot in the top-level `screenshot_table` (a raw Base64 JPEG of the visual viewport, JPEG quality `50` by default; set it with `-q` / `screenshotQuality`). The key is present **only** when `-s` / `includeScreenshot: true` is passed; without it the key is omitted to keep the JSON small. Steps whose page did not change share one id (before 4.0.0 each step had its own `screenshot_base64`).
 * `health_scores`: A point-in-time snapshot of the active violation counts specifically at that step.
 * `page_state_maps`: Optional state snapshots (such as `focus_order` when `i-focus-order` is enabled) isolated from delta math so full tab sequences remain intact without inflating violation counts.
-* `new_findings`: Grouped accessibility violations and informative elements that were **not present** in the previous step but appeared as a result of the interaction.
+* `new_findings`: Grouped accessibility violations and informative elements that were **not present** in the previous step but appeared as a result of the interaction. Each element is `{ el, issue, type }`, and `el` points into `element_table`.
 * `resolved_findings`: Grouped accessibility violations and informative elements that **were present** in the previous step but disappeared as a result of the interaction.
 
 ---
@@ -1364,8 +1544,11 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
      ```
 
 #### Resulting JSON Output
+The MCP tools reply with a short text view unless you pass `full: true`; with it, `audit_baseline` and `get_audit_trail` return this JSON and `interact_and_diff` returns one step with its own `element_table` (only the entries that step uses, with the same ids).
+
 ```json
 {
+  "report_format": 2,
   "timestamp": "2026-11-22T20:50:00.000Z",
   "global_summary": {
     "Critical": 1,
@@ -1374,6 +1557,32 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
     "Minor": 0,
     "Manual": 0,
     "Informative": 0
+  },
+  "element_table": {
+    "e1": {
+      "sel": "html",
+      "html": "<html lang=\"en\"> ... </html>"
+    },
+    "e2": {
+      "sel": "header > nav > a.home-link",
+      "html": "<a class=\"home-link\" href=\"/\">Home</a>"
+    },
+    "e3": {
+      "sel": "main > button#open-modal",
+      "html": "<button id=\"open-modal\">Account Settings</button>"
+    },
+    "e4": {
+      "sel": "footer > a.privacy-link",
+      "html": "<a class=\"privacy-link\" href=\"/privacy\">Privacy Policy</a>"
+    },
+    "e5": {
+      "sel": "div.modal-body > button.close",
+      "html": "<button class=\"close\"></button>"
+    }
+  },
+  "screenshot_table": {
+    "s1": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//...",
+    "s2": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//..."
   },
   "audit_trail": [
     {
@@ -1384,7 +1593,7 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
       },
       "url": "https://example.com/",
       "execution_time_ms": 42,
-      "screenshot_base64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//...",
+      "screenshot": "s1",
       "health_scores": {
         "Critical": 1,
         "Serious": 0,
@@ -1400,22 +1609,19 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
           "totalElems": 3,
           "elements": [
             {
-              "selector": "header > nav > a.home-link",
-              "htmlSnippet": "<a class=\"home-link\" href=\"/\">Home</a>",
-              "issueText": "#1: <a>",
-              "legend": "Focus Order"
+              "el": "e2",
+              "issue": "#1: <a>",
+              "type": "Focus Order"
             },
             {
-              "selector": "main > button#open-modal",
-              "htmlSnippet": "<button id=\"open-modal\">Account Settings</button>",
-              "issueText": "#2: <button>",
-              "legend": "Focus Order"
+              "el": "e3",
+              "issue": "#2: <button>",
+              "type": "Focus Order"
             },
             {
-              "selector": "footer > a.privacy-link",
-              "htmlSnippet": "<a class=\"privacy-link\" href=\"/privacy\">Privacy Policy</a>",
-              "issueText": "#3: <a>",
-              "legend": "Focus Order"
+              "el": "e4",
+              "issue": "#3: <a>",
+              "type": "Focus Order"
             }
           ]
         }
@@ -1430,10 +1636,9 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
               "totalElemsNew": 1,
               "elements": [
                 {
-                  "selector": "html",
-                  "htmlSnippet": "<html lang=\"en\"> ... </html>",
-                  "issueText": "Missing Document Title",
-                  "legend": "Violation"
+                  "el": "e1",
+                  "issue": "Missing Document Title",
+                  "type": "Violation"
                 }
               ]
             }
@@ -1450,7 +1655,7 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
       },
       "url": "https://example.com/",
       "execution_time_ms": 28,
-      "screenshot_base64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//...",
+      "screenshot": "s2",
       "health_scores": {
         "Critical": 1,
         "Serious": 0,
@@ -1466,28 +1671,24 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
           "totalElems": 4,
           "elements": [
             {
-              "selector": "header > nav > a.home-link",
-              "htmlSnippet": "<a class=\"home-link\" href=\"/\">Home</a>",
-              "issueText": "#1: <a>",
-              "legend": "Focus Order"
+              "el": "e2",
+              "issue": "#1: <a>",
+              "type": "Focus Order"
             },
             {
-              "selector": "main > button#open-modal",
-              "htmlSnippet": "<button id=\"open-modal\">Account Settings</button>",
-              "issueText": "#2: <button>",
-              "legend": "Focus Order"
+              "el": "e3",
+              "issue": "#2: <button>",
+              "type": "Focus Order"
             },
             {
-              "selector": "div.modal-body > button.close",
-              "htmlSnippet": "<button class=\"close\"></button>",
-              "issueText": "#3: <button>",
-              "legend": "Focus Order"
+              "el": "e5",
+              "issue": "#3: <button>",
+              "type": "Focus Order"
             },
             {
-              "selector": "footer > a.privacy-link",
-              "htmlSnippet": "<a class=\"privacy-link\" href=\"/privacy\">Privacy Policy</a>",
-              "issueText": "#4: <a>",
-              "legend": "Focus Order"
+              "el": "e4",
+              "issue": "#4: <a>",
+              "type": "Focus Order"
             }
           ]
         }
@@ -1502,10 +1703,9 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
               "totalElemsNew": 1,
               "elements": [
                 {
-                  "selector": "div.modal-body > button.close",
-                  "htmlSnippet": "<button class=\"close\"></button>",
-                  "issueText": "Empty Button",
-                  "legend": "Violation"
+                  "el": "e5",
+                  "issue": "Empty Button",
+                  "type": "Violation"
                 }
               ]
             }
@@ -1522,10 +1722,9 @@ Inside both the `new_findings` and `resolved_findings` buckets, audits are group
               "totalElemsResolved": 1,
               "elements": [
                 {
-                  "selector": "html",
-                  "htmlSnippet": "<html lang=\"en\"> ... </html>",
-                  "issueText": "Missing Document Title",
-                  "legend": "Violation"
+                  "el": "e1",
+                  "issue": "Missing Document Title",
+                  "type": "Violation"
                 }
               ]
             }
@@ -1637,9 +1836,21 @@ The same pages are the base of the package's automated tests (see [`tests/README
 
 ## Visual HTML Report Viewer
 
-The package ships a self-contained, offline viewer that turns the JSON output into a browsable report (step timeline, severity filters, search, per-element details). It is a single HTML file with no dependencies; the JSON is read locally in your browser and is never uploaded.
+The package ships a self-contained, offline viewer that turns the JSON output into a browsable report. It is a single HTML file with no dependencies: the JSON is read locally in your browser and is never uploaded.
 
-**Where to find it** (included in the npm package and tarball):
+What you see depends on how the audit was run:
+
+| Run the audit with | The viewer shows |
+| :--- | :--- |
+| Nothing extra | The steps timeline, the findings as a tree (group, category, audit) with details for every element, and the focus order list. |
+| `-s` (`includeScreenshot` in MCP) | Also **the screenshot of every step**. |
+| `-s --boxes` (`includeScreenshot` and `includeBoxes` in MCP) | Also **the position of every element** on that screenshot: boxes drawn over the image, a tooltip and an info panel for each box, the numbered focus order stops, and a picture of the element in every expanded row. `--boxes` needs `-s`: without a screenshot it has no effect. New in 4.0.0. |
+
+See [Screenshots and Element Boxes](#screenshots-and-element-boxes) for what is recorded and what it costs.
+
+### Open a Report
+
+**Where to find the viewer** (included in the npm package and tarball):
 
 | Install type | Path |
 | :--- | :--- |
@@ -1648,11 +1859,11 @@ The package ships a self-contained, offline viewer that turns the JSON output in
 | Source repo | `cli/report-template/wick-ag-lens-viewer.html` |
 
 **How to use it:**
-1. Save an audit to a file, with `--output` or a plain redirect (the progress lines go to stderr; files saved by 3.0.0 with `[Audit] ...` lines in front of the JSON also load):
+1. Save an audit to a file, with `--output` or a plain redirect (the progress lines go to stderr; files saved by 3.0.0 with `[Audit] ...` lines in front of the JSON also load). Add `-s --boxes` to get the screenshots and the element boxes:
    ```bash
-   npx wick-ag-lens audit "https://example.com" --step "click::#menu" --output report.json
+   npx wick-ag-lens audit "https://example.com" --step "click::#menu" -s --boxes --output report.json
    ```
-   For WICK MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation.
+   For WICK MCP, call `get_audit_trail` with `outputFile` (for example `./wick-report.json`): the server writes the JSON for you and nothing large goes through the conversation. Make the audits with `includeScreenshot: true` and `includeBoxes: true`.
 2. Open `wick-ag-lens-viewer.html` in any browser (double-click it, or use a `file:///` URL).
 3. Drag `report.json` onto the page, or click **Open JSON file**.
 
@@ -1660,15 +1871,79 @@ When first opened, the viewer waits for a file (drag & drop area):
 
 ![WICK-AG-Lens report viewer, empty state with the drag and drop area](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-empty.png)
 
-Once a report is loaded, it shows the step timeline, severity filters, search and per-element details:
+> Any file containing an `audit_trail` array is accepted, including the 3.1.0 and 3.0.0 files.
+
+### The Page at a Glance
+
+Once a report is loaded, the left column is the whole run: the distinct findings counted once, and the **steps timeline**. The right side is the selected step: its screenshot, and below it the findings of that step.
 
 ![WICK-AG-Lens report viewer with an audit report loaded](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded.png)
 
-The viewer also has a dark theme (toggle it with the **Theme** button):
+**Steps timeline.** One block per step: the action, the findings by severity, how many are new, still present or resolved, and the informative notes. Each block also shows how long its audits ran, with a bar sized against the slowest step: the **slowest** is marked in orange and the **fastest** in green. Click a step, or use the `↑` and `↓` keys, to move between steps. Drag the bar between the timeline and the page to resize the column (or use `←` and `→` on it; double-click or `Home` resets it). The width is remembered.
+
+### Findings: Tabs and Tree
+
+The findings of the selected step are in four tabs: **New findings** (first detected at this step), **Still present** (found in earlier steps and still on the page), **Resolved** (no longer on the page) and, when the audit was run, **Display Focus Order**.
+
+In the first three tabs the findings are a **tree**, in the same organization as the extension:
+
+1. **Group:** *Violations & Warnings* first, *Informative & Structure* last.
+2. **Category:** in the order of the extension (Structure & Document, Images & Media, Links & Navigation, and so on).
+3. **Audit:** the most serious first, then in the order of the audit list. Under each audit are its elements, one row each, with severity, issue text and selector.
+
+Every header shows how many elements it holds and their severities, so a folded group still tells you how bad it is. Violations start open and the informative notes start folded (and the audits start folded when there are many rows); **Expand all** and **Collapse all** change everything at once. A **Tree / List** switch gives the flat list of the older versions, with the most serious first.
+
+![The findings tree, with the details of one element expanded: selector, HTML, a picture of where it is on the screenshot, and what, why and how to fix](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-tree.png)
+
+* **Search** looks only at the group, category and audit names (not at selectors or HTML), and the **severity** dropdown filters by severity or issues only. While a filter is on, every branch is open. The Display Focus Order tab has a search of its own.
+* **Click a row** to expand it: selector, HTML, the audit's description, why it matters, how to fix it, how reliable its detection is, and the WCAG links. In a report made with `--boxes`, the expanded row also shows **a picture of the element**: a crop of the screenshot around it with the element marked. An element beyond the visible area has no crop, so the picture shows the nearest edge, a striped area for what lies beyond it, and the distance (for example `↓ 29 px below`) in the colour of its severity. Click the crop to show the element on the large screenshot.
+* **Back to the screenshot:** every row has an up arrow button that scrolls back to the top of the report, so you do not have to scroll up a long list.
+
+### Element Boxes on the Screenshot (`-s --boxes`)
+
+In a report made with `-s --boxes`, every row has a **target button**: it highlights that element over the screenshot and scrolls the screenshot into view. The button is disabled, with a tooltip that says why, for an element that is not on the screenshot (below the fold or in a scrolled container).
+
+![The screenshot with all the element boxes shown, and the info panel of one element open](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-boxes.png)
+
+* **Show all boxes** draws one box for every row of the tab you are looking at, filters included: a search or a severity filter changes the boxes too, and a note under the button counts how many elements are on the screenshot. A small square marks an element of width 0 or only a few pixels, so it is not lost. Boxes are drawn biggest first, so a small element is never hidden under the box around it.
+* **Colour and line** tell the severity (so it also works without colour), and a legend lists the severities that are drawn:
+
+  | Severity | Line |
+  | :--- | :--- |
+  | Critical | 3 px, solid |
+  | Serious | 2.5 px, solid |
+  | Moderate | 2 px, solid |
+  | Minor | 2.5 px, dotted |
+  | Manual | 4 px, double |
+  | Informative | 1.5 px, solid |
+
+* **Hover a box** for a tooltip: the severity and audit, the issue, the selector and the size.
+* **Click a box** to open an **info panel** for the element, in the corner of the screenshot opposite to the box so it does not cover it: the selector and the HTML (each with a copy button), what the audit highlights, why it matters, how to fix it and the WCAG links. **Show in the table** goes to its row, opening its branch of the tree. Close the panel with ✕ or `Esc`.
+* **One selection everywhere:** the highlighted box, the selected row of the table and the panel always agree. The target button of a row only highlights the box (and closes a panel that was open for another element); only a click on a box opens the panel.
+
+### Display Focus Order
+
+The **Display Focus Order** tab lists every tab stop in order. In a report made with `-s --boxes`, the numbered stops are drawn over the screenshot as soon as the tab opens, as in the extension, and a flagged stop (focusable but `aria-hidden`) is red. Click a number to go to that element's row. **Show focus path** adds the line that joins the stops, in order. A stop that is outside the screenshot is not hidden: an arrow with its number sits on the edge it is beyond (`↓ 11–12` for two stops below), and with the path on, the line to it is dashed.
+
+![The Display Focus Order tab: numbered tab stops over the screenshot, joined by the focus path](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-focus-order.png)
+
+### Resolved Findings
+
+An element that is gone from the page has no box on the current screenshot, so the **Resolved** tab looks at the step before, where it was last on the page. Each row has a history button that goes to that step, on the right tab and row, with the element highlighted on that step's screenshot. A bar at the top says where you are and has a **Back to step N** button. The expanded row shows a picture of where the element was.
+
+![A resolved element shown in the last step where it was on the page, with the bar to go back](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-resolved.png)
+
+### Theme and Keyboard
+
+The viewer has a dark theme: the **Theme** button cycles Auto (follows your system), Light and Dark, and remembers the choice.
 
 ![WICK-AG-Lens report viewer with an audit report loaded, dark theme](https://raw.githubusercontent.com/sclavijosuero/wick-ag-lens/main/cli/assets/images/report-viewer-loaded-dark.png)
 
-> Any file containing an `audit_trail` array is accepted.
+| Key | What it does |
+| :--- | :--- |
+| `↑` / `↓` | Previous / next step |
+| `Esc` | Clears the highlighted element and closes the info panel |
+| `←` / `→` on the timeline bar | Resizes the timeline column (`Shift` for bigger steps, `Home` to reset) |
 
 ---
 
@@ -1760,7 +2035,8 @@ The tables below are generated from the engine (`core/a11y-config.js`), so they 
 *(For core DOM engine bounds shared across both environments, see [Shared Limitations & Technical Bounds](https://github.com/sclavijosuero/wick-ag-lens/blob/main/README.md#shared-limitations--technical-bounds)).*
 
 * **WAF Mitigation & Bot Sinkholes:** Because the CLI utilizes Headless Playwright, aggressive enterprise Web Application Firewalls (like Akamai or Cloudflare) may flag the automated session and serve a dummy 404 page. Overcoming this requires utilizing the State Injection feature (`-a` / `authState`) to pass pre-authenticated, human-verified cookies (or cookies exported from `agent-browser state save`).
-* **Synchronous Step Execution:** Unlike the visual extension which handles erratic, asynchronous human clicking via a persistent `750ms` debounce timer, the CLI executes interaction steps (`--step`) in a strictly synchronous, blocking pipeline. It will not execute Step 2 until Step 1 has fully settled and completed its accessibility delta-diff.
+* **Synchronous Step Execution:** The CLI executes interaction steps (`--step`) in a strictly synchronous, blocking pipeline. It will not execute Step 2 until Step 1 has settled (1.25 s without DOM changes or requests in flight, at most 2.5 s, see [how the CLI decides](#how-the-cli-decides-when-the-page-is-ready-to-audit)) and completed its accessibility delta-diff. This is not the extension's 750 ms debounce.
+* **Late renders without a request:** a page that renders from a plain `setTimeout` more than 1.25 s after an action, with no request and no earlier DOM change, is audited before it renders. Use `wait::<selector>` for it.
 * **Cross-Origin Iframe Interactions:** While the WICK engine can successfully audit the *DOM* of cross-origin iframes, Playwright's strict execution context prevents the generic `--step` interaction flags (like `click::iframe-button`) from targeting elements deeply nested inside cross-origin sandbox frames without writing a custom `--auth-script` escape.
 * **JSON Payload Size (Screenshots):** Using the `-s` (`includeScreenshot: true`) flag encodes a full `1280x800` layout into a raw Base64 string at every single step. In multi-step user journeys (e.g., 10+ steps), this can dramatically bloat the final JSON file size and increase LLM token usage in AI workflows.
 
